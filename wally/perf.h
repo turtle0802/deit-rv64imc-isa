@@ -104,6 +104,7 @@ static inline void perf_report(const char *tag, const perf_t *a, const perf_t *b
     puts_("  dc_stall    "); putu(b->dc_stall - a->dc_stall); putch('\n');
     puts_("  ic_miss     "); putu(b->ic_miss - a->ic_miss); putch('\n');
     puts_("  ic_stall    "); putu(b->ic_stall - a->ic_stall); putch('\n');
+    puts_("  div_busy    "); putu(b->div_busy - a->div_busy); putch('\n');
     puts_("  custom0     "); putu(b->custom0 - a->custom0); putch('\n');
     puts_("  custom1     "); putu(b->custom1 - a->custom1); putch('\n');
 }
