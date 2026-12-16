@@ -1,0 +1,48 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+Config=rv64imc_nn test=wally_block0_b0 elfs=1 sim=verilator gui=False args='' params='' define=''
+Running Verilator on rv64imc_nn wally_block0_b0
+make: Entering directory '/home/claude/cvw/sim/verilator'
+mkdir -p /home/claude/cvw/sim/verilator/wkdir/rv64imc_nn_testbench
+verilator \
+--Mdir /home/claude/cvw/sim/verilator/wkdir/rv64imc_nn_testbench -o Vtestbench \
+--binary -j 2 \
+--assert --no-trace-top --stats --MAKEFLAGS OPT_FAST=-O2 --MAKEFLAGS OPT_SLOW=-O1 --MAKEFLAGS OPT_GLOBAL=-O2 \
+--top-module testbench  --relative-includes \
+"-I/home/claude/cvw/config/shared" "-I/home/claude/cvw/config/rv64imc_nn" "-I/home/claude/cvw/config/deriv/rv64imc_nn" \
+/home/claude/cvw/sim/verilator/wrapper.c \
+ \
+ \
+/home/claude/cvw/src/cvw.sv /home/claude/cvw/testbench/testbench.sv /home/claude/cvw/testbench/common/*.sv /home/claude/cvw/src/*/*.sv /home/claude/cvw/src/*/*/*.sv
+make[1]: Entering directory '/home/claude/cvw/sim/verilator/wkdir/rv64imc_nn_testbench'
+make[1]: Nothing to be done for 'default'.
+make[1]: Leaving directory '/home/claude/cvw/sim/verilator/wkdir/rv64imc_nn_testbench'
+- V e r i l a t i o n   R e p o r t: Verilator 5.053 devel rev v5.052-506-g60f166e1e
+- Verilator: Built from 0.000 MB sources in 0 modules, into 0.000 MB in 0 C++ files needing 0.000 MB
+- Verilator: Walltime 0.012 s (elab=0.000, cvt=0.000, bld=0.011); cpu 0.002 s on 2 threads; allocated 8.883 MB
+make: Leaving directory '/home/claude/cvw/sim/verilator'
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+Running 1 test 
+[perf] block0_b0
+  cycles      873950287
+  instret     743780540
+  CPI x1000   1175
+  load_stall  914974
+  store_stall 1
+  branch      105314600
+  bp_wrong    832453
+  dc_access   207267308
+  dc_miss     1694552
+  dc_stall    17134046
+  ic_miss     42
+  ic_stall    416
+  div_busy    7041621
+  custom0     0
+  custom1     0
+  mdu_stall   103144767
+  exit        0
+/home/claude/repo/deit-rv64imc-isa/build/wally/block0_b0.elf succeeded.  Brilliant!!!
+SUCCESS! All tests ran without failures.
+- /home/claude/cvw/testbench/testbench.sv:380: Verilog $finish
+- S i m u l a t i o n   R e p o r t: Verilator 5.053 devel
+- Verilator: $finish at 9ms; walltime 1405.782 s; speed 6.217 us/s
+- Verilator: cpu 1399.087 s on 1 threads; allocated 132 MB

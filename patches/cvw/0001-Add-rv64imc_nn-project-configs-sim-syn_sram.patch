@@ -1,0 +1,72 @@
+From 6a2938f13c6788a6b28b286d3bed904027558cb7 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 13 Dec 2026 00:00:49 +0800
+Subject: [PATCH 1/2] Add rv64imc_nn project configs (sim + syn_sram)
+
+---
+ config/derivlist.txt | 43 +++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 43 insertions(+)
+
+diff --git a/config/derivlist.txt b/config/derivlist.txt
+index 83df7dd..a303d33 100644
+--- a/config/derivlist.txt
++++ b/config/derivlist.txt
+@@ -112,8 +112,10 @@ deriv syn_sram_rv64gc rv64gc syn_sram_rv32e
+ # The following syn configurations gradually turn off features
+ deriv syn_rv64gc_pmp0 syn_rv64gc
+ PMP_ENTRIES         32'd0
++IDIV_ON_FPU         0
+ deriv syn_sram_rv64gc_pmp0 syn_sram_rv64gc
+ PMP_ENTRIES         32'd0
++IDIV_ON_FPU         0
+ 
+ # noPriv keeps Zicsr for the machine-mode CSRs, which F and the cache block operations need
+ deriv syn_rv64gc_noPriv syn_rv64gc_pmp0
+@@ -1688,3 +1690,44 @@ ICACHE_LINELENINBITS   32'd256
+ derive rv32gc_novm_cache_4way_64KB_512Bline  rv32gc_novm_cache_4way_64KB_256Bline
+ DCACHE_LINELENINBITS   32'd512
+ ICACHE_LINELENINBITS   32'd512
++
++# DeiT W8A8 project: RV64IMC + Zicsr/Zicntr/Zihpm, keeps 16KB I$/D$ and gshare from rv64gc
++deriv rv64imc_nn rv64gc
++F_SUPPORTED         0
++D_SUPPORTED         0
++ZCD_SUPPORTED       0
++ZFH_SUPPORTED       0
++ZFA_SUPPORTED       0
++ZAAMO_SUPPORTED     0
++ZALRSC_SUPPORTED    0
++ZBA_SUPPORTED       0
++ZBB_SUPPORTED       0
++ZBS_SUPPORTED       0
++ZBC_SUPPORTED       0
++ZBKB_SUPPORTED      0
++ZBKC_SUPPORTED      0
++ZBKX_SUPPORTED      0
++ZKND_SUPPORTED      0
++ZKNE_SUPPORTED      0
++ZKNH_SUPPORTED      0
++ZCB_SUPPORTED       0
++ZICOND_SUPPORTED    0
++ZICBOM_SUPPORTED    0
++ZICBOZ_SUPPORTED    0
++ZICBOP_SUPPORTED    0
++S_SUPPORTED         0
++U_SUPPORTED         0
++SSTC_SUPPORTED      0
++SV39_SUPPORTED      0
++SV48_SUPPORTED      0
++SV57_SUPPORTED      0
++SVPBMT_SUPPORTED    0
++SVNAPOT_SUPPORTED   0
++SVINVAL_SUPPORTED   0
++SVADU_SUPPORTED     0
++PMP_ENTRIES         32'd0
++IDIV_ON_FPU         0
++
++# Synthesis variants of the project config (same params as syn_rv64gc / syn_sram_rv64gc)
++deriv syn_rv64imc_nn rv64imc_nn syn_rv32e
++deriv syn_sram_rv64imc_nn rv64imc_nn syn_sram_rv32e
+-- 
+2.43.0
+

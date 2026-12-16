@@ -18,7 +18,7 @@ SIM=${SIM:-verilator}
 EXTRA=${EXTRA:-}
 SRCS=${SRCS:-}
 WRAP=${WRAP:-0}
-NAME=${NAME:-$(basename "${SRC%.c}")}
+NAME=${RUN_NAME:-$(basename "${SRC%.c}")}
 OUT=build/wally
 mkdir -p "$OUT"
 ELF="$OUT/$NAME.elf"

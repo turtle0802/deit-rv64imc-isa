@@ -13,7 +13,7 @@
 //   hpm13 D$ access         hpm14 D$ miss             hpm15 D$ stall cycles
 //   hpm16 I$ access         hpm17 I$ miss             hpm18 I$ stall cycles
 //   hpm24 divider busy cycles
-//   hpm25..31 unused in stock Wally -> use these for Xqmac8 / Xrequant retired events
+//   hpm25 xqmac8 retired   hpm26 xrequant retired   hpm27 MDU-dependency stall (project RTL; 0 on stock Wally)
 #ifndef PERF_H
 #define PERF_H
 
@@ -29,7 +29,8 @@ typedef struct {
     uint64_t dc_access, dc_miss, dc_stall;
     uint64_t ic_miss, ic_stall;
     uint64_t div_busy;
-    uint64_t custom0, custom1;   // hpm25 / hpm26: add these events in RTL
+    uint64_t custom0, custom1;   // hpm25 xqmac8 retired / hpm26 xrequant retired
+    uint64_t mdu_stall;          // hpm27 stalls waiting on an MDU result
 } perf_t;
 
 static inline void perf_enable(void)
@@ -40,7 +41,7 @@ static inline void perf_enable(void)
     CSR_WRITE(mhpmevent13, 1); CSR_WRITE(mhpmevent14, 1); CSR_WRITE(mhpmevent15, 1);
     CSR_WRITE(mhpmevent17, 1); CSR_WRITE(mhpmevent18, 1);
     CSR_WRITE(mhpmevent24, 1);
-    CSR_WRITE(mhpmevent25, 1); CSR_WRITE(mhpmevent26, 1);
+    CSR_WRITE(mhpmevent25, 1); CSR_WRITE(mhpmevent26, 1); CSR_WRITE(mhpmevent27, 1);
 }
 
 static inline void perf_read(perf_t *p)
@@ -59,6 +60,7 @@ static inline void perf_read(perf_t *p)
     p->div_busy    = CSR_READ(mhpmcounter24);
     p->custom0     = CSR_READ(mhpmcounter25);
     p->custom1     = CSR_READ(mhpmcounter26);
+    p->mdu_stall   = CSR_READ(mhpmcounter27);
 }
 
 // ---------------------------------------------------------------------------
@@ -107,6 +109,7 @@ static inline void perf_report(const char *tag, const perf_t *a, const perf_t *b
     puts_("  div_busy    "); putu(b->div_busy - a->div_busy); putch('\n');
     puts_("  custom0     "); putu(b->custom0 - a->custom0); putch('\n');
     puts_("  custom1     "); putu(b->custom1 - a->custom1); putch('\n');
+    puts_("  mdu_stall   "); putu(b->mdu_stall - a->mdu_stall); putch('\n');
 }
 
 #endif

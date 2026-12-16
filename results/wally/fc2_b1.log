@@ -1,0 +1,48 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+Config=rv64imc_nn test=wally_fc2_b1 elfs=1 sim=verilator gui=False args='' params='' define=''
+Running Verilator on rv64imc_nn wally_fc2_b1
+make: Entering directory '/home/claude/cvw/sim/verilator'
+mkdir -p /home/claude/cvw/sim/verilator/wkdir/rv64imc_nn_testbench
+verilator \
+--Mdir /home/claude/cvw/sim/verilator/wkdir/rv64imc_nn_testbench -o Vtestbench \
+--binary -j 2 \
+--assert --no-trace-top --stats --MAKEFLAGS OPT_FAST=-O2 --MAKEFLAGS OPT_SLOW=-O1 --MAKEFLAGS OPT_GLOBAL=-O2 \
+--top-module testbench  --relative-includes \
+"-I/home/claude/cvw/config/shared" "-I/home/claude/cvw/config/rv64imc_nn" "-I/home/claude/cvw/config/deriv/rv64imc_nn" \
+/home/claude/cvw/sim/verilator/wrapper.c \
+ \
+ \
+/home/claude/cvw/src/cvw.sv /home/claude/cvw/testbench/testbench.sv /home/claude/cvw/testbench/common/*.sv /home/claude/cvw/src/*/*.sv /home/claude/cvw/src/*/*/*.sv
+make[1]: Entering directory '/home/claude/cvw/sim/verilator/wkdir/rv64imc_nn_testbench'
+make[1]: Nothing to be done for 'default'.
+make[1]: Leaving directory '/home/claude/cvw/sim/verilator/wkdir/rv64imc_nn_testbench'
+- V e r i l a t i o n   R e p o r t: Verilator 5.053 devel rev v5.052-506-g60f166e1e
+- Verilator: Built from 0.000 MB sources in 0 modules, into 0.000 MB in 0 C++ files needing 0.000 MB
+- Verilator: Walltime 0.013 s (elab=0.000, cvt=0.000, bld=0.012); cpu 0.002 s on 2 threads; allocated 8.789 MB
+make: Leaving directory '/home/claude/cvw/sim/verilator'
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+Running 1 test 
+[perf] fc2_b1
+  cycles      136404043
+  instret     127922813
+  CPI x1000   1066
+  load_stall  0
+  store_stall 38022
+  branch      3763797
+  bp_wrong    57133
+  dc_access   58287021
+  dc_miss     462188
+  dc_stall    4621925
+  ic_miss     5
+  ic_stall    40
+  div_busy    0
+  custom0     0
+  custom1     0
+  mdu_stall   37824
+  exit        0
+/home/claude/repo/deit-rv64imc-isa/build/wally/fc2_b1.elf succeeded.  Brilliant!!!
+SUCCESS! All tests ran without failures.
+- /home/claude/cvw/testbench/testbench.sv:380: Verilog $finish
+- S i m u l a t i o n   R e p o r t: Verilator 5.053 devel
+- Verilator: $finish at 1ms; walltime 232.798 s; speed 5.860 us/s
+- Verilator: cpu 231.726 s on 1 threads; allocated 132 MB
