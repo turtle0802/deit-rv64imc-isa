@@ -7,14 +7,16 @@
 #   wally/bench_all.sh bench fc1_x2 qkv_x2 # selected entries
 # Output: results/wally/<name>.log and results/wally/<set>.csv
 #
-# Config per entry: rv64imc_nn = B0 hardware, rv64imc_nn_x1 = + Xqmac8, rv64imc_nn_x2 = + Xqmac8 + Xrequant.
+# Config per entry: rv64imc_nn = B0 hardware, _x1 = + Xqmac8, _x2 = + Xrequant, _x3 = + ld.pi, _x4 = + lp.setup.
+# Block0 kernels: DOT_EXT=20 X2-opt (software only), 3 uses ld.pi, 4 uses ld.pi + lp.setup (src/dot_ext.h).
 set -uo pipefail
 
 SET=${1:?usage: bench_all.sh verify|bench [names...]}
 shift
 
 G=src/generated
-B0=rv64imc_nn; X1=rv64imc_nn_x1; X2=rv64imc_nn_x2
+B0=rv64imc_nn; X1=rv64imc_nn_x1; X2=rv64imc_nn_x2; X3=rv64imc_nn_x3; X4=rv64imc_nn_x4
+PH=-DWALLY_PHASES   # per-operator counters in block0_bench.c
 
 # name | config | main source | data sources | extra defines
 VERIFY=(
@@ -29,6 +31,11 @@ VERIFY=(
   "v_mlp0_x2|$X2|src/mlp0_x2_verify.c|$G/fc1_data.c $G/fc2_data.c $G/mlp0_data.c|"
   "v_block0_x2|$X2|src/block0_bench.c|$G/block0_data.c|-DUSE_X2=1 -DVERIFY=1"
   "v_xcustom|$X2|wally/tests/xcustom_test.c||"
+  "v_xcustom_x4|$X4|wally/tests/xcustom_test.c||"
+  "v_xext|$X4|wally/tests/xext_test.c||"
+  "v_block0_x2opt|$X2|src/block0_bench.c|$G/block0_data.c|-DUSE_X2=1 -DDOT_EXT=20 -DVERIFY=1"
+  "v_block0_x3|$X3|src/block0_bench.c|$G/block0_data.c|-DUSE_X2=1 -DDOT_EXT=3 -DVERIFY=1"
+  "v_block0_x4|$X4|src/block0_bench.c|$G/block0_data.c|-DUSE_X2=1 -DDOT_EXT=4 -DVERIFY=1"
 )
 
 BENCH=(
@@ -49,8 +56,18 @@ BENCH=(
   "av0_b0|$B0|src/av0_b0_bench.c|$G/av0_data.c|"
   "av0_x2|$X2|src/av0_x2_bench.c|$G/av0_data.c|"
   "softmax0|$B0|src/softmax0_bench.c|$G/qkt_data.c $G/softmax0_data.c|"
+  # complete Block0, same build flags as the Spike profiles (instruction counts comparable to Spike)
   "block0_b0|$B0|src/block0_bench.c|$G/block0_data.c|-DUSE_X2=0 -DVERIFY=0"
   "block0_x2|$X2|src/block0_bench.c|$G/block0_data.c|-DUSE_X2=1 -DVERIFY=0"
+  "block0_x2opt|$X2|src/block0_bench.c|$G/block0_data.c|-DUSE_X2=1 -DDOT_EXT=20 -DVERIFY=0"
+  "block0_x3|$X3|src/block0_bench.c|$G/block0_data.c|-DUSE_X2=1 -DDOT_EXT=3 -DVERIFY=0"
+  "block0_x4|$X4|src/block0_bench.c|$G/block0_data.c|-DUSE_X2=1 -DDOT_EXT=4 -DVERIFY=0"
+  # same with counters read at every operator boundary (per-operator breakdown; code layout differs by <1%)
+  "block0_b0_ph|$B0|src/block0_bench.c|$G/block0_data.c|-DUSE_X2=0 -DVERIFY=0 $PH"
+  "block0_x2_ph|$X2|src/block0_bench.c|$G/block0_data.c|-DUSE_X2=1 -DVERIFY=0 $PH"
+  "block0_x2opt_ph|$X2|src/block0_bench.c|$G/block0_data.c|-DUSE_X2=1 -DDOT_EXT=20 -DVERIFY=0 $PH"
+  "block0_x3_ph|$X3|src/block0_bench.c|$G/block0_data.c|-DUSE_X2=1 -DDOT_EXT=3 -DVERIFY=0 $PH"
+  "block0_x4_ph|$X4|src/block0_bench.c|$G/block0_data.c|-DUSE_X2=1 -DDOT_EXT=4 -DVERIFY=0 $PH"
 )
 
 case "$SET" in
@@ -62,7 +79,7 @@ esac
 RES=results/wally
 mkdir -p "$RES"
 CSV=$RES/$SET.csv
-FIELDS="cycles instret load_stall store_stall branch bp_wrong dc_access dc_miss dc_stall ic_miss ic_stall div_busy custom0 custom1 mdu_stall exit"
+FIELDS="cycles instret load_stall store_stall branch bp_wrong dc_access dc_miss dc_stall ic_miss ic_stall div_busy custom0 custom1 mdu_stall ldpi lpsetup exit"
 [ -f "$CSV" ] || echo "name,config,status,${FIELDS// /,}" > "$CSV"
 
 for entry in "${LIST[@]}"; do
@@ -73,7 +90,7 @@ for entry in "${LIST[@]}"; do
   start=$(date +%s)
   # programs that already print their own counters (dot8_perf, xcustom_test) are not wrapped
   wrap=1; case "$src" in wally/*) wrap=0 ;; esac
-  CONFIG=$config WRAP=$wrap RUN_NAME=$name SRCS="$data" EXTRA="$extra" wally/run_wally.sh "$src" > "$RES/$name.log" 2>&1
+  CONFIG=$config WRAP=$wrap NAME=$name SRCS="$data" EXTRA="$extra" wally/run_wally.sh "$src" > "$RES/$name.log" 2>&1
   status=$(grep -q "succeeded" "$RES/$name.log" && echo pass || echo FAIL)
 
   row="$name,$config,$status"

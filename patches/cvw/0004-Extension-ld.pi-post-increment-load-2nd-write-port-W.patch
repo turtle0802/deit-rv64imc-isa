@@ -1,0 +1,570 @@
+From cae8c9f3d477a84cacf8fdad41474462da791b17 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 17 Dec 2026 03:03:46 +0800
+Subject: [PATCH 4/4] Extension: ld.pi post-increment load (2nd write port,
+ W-stage pointer forwarding) and lp.setup zero-overhead hardware loop
+ (fetch-stage loop-back); hpm28/29
+
+---
+ config/derivlist.txt            | 10 ++++++
+ config/rv32e/config.vh          |  2 ++
+ config/rv32gc/config.vh         |  2 ++
+ config/rv32i/config.vh          |  2 ++
+ config/rv32imc/config.vh        |  2 ++
+ config/rv32imcb/config.vh       |  2 ++
+ config/rv64gc/config.vh         |  2 ++
+ config/rv64i/config.vh          |  2 ++
+ config/shared/parameter-defs.vh |  2 ++
+ src/cvw.sv                      |  2 ++
+ src/ieu/controller.sv           | 58 +++++++++++++++++++++------------
+ src/ieu/datapath.sv             | 20 +++++++++---
+ src/ieu/ieu.sv                  |  7 ++--
+ src/ieu/regfile.sv              |  8 ++++-
+ src/ifu/bpred/bpred.sv          | 11 +++++--
+ src/ifu/hwloop.sv               | 57 ++++++++++++++++++++++++++++++++
+ src/ifu/ifu.sv                  | 19 ++++++++++-
+ src/privileged/csrc.sv          |  4 ++-
+ src/wally/wallypipelinedcore.sv |  4 ++-
+ 19 files changed, 183 insertions(+), 33 deletions(-)
+ create mode 100644 src/ifu/hwloop.sv
+
+diff --git a/config/derivlist.txt b/config/derivlist.txt
+index e099345..2049282 100644
+--- a/config/derivlist.txt
++++ b/config/derivlist.txt
+@@ -1742,3 +1742,13 @@ XREQUANT_SUPPORTED  1
+ 
+ deriv syn_sram_rv64imc_nn_x1 rv64imc_nn_x1 syn_sram_rv32e
+ deriv syn_sram_rv64imc_nn_x2 rv64imc_nn_x2 syn_sram_rv32e
++
++# Extension configurations: X3 = X2 + ld.pi, X4 = X3 + lp.setup
++deriv rv64imc_nn_x3 rv64imc_nn_x2
++POSTINC_SUPPORTED   1
++
++deriv rv64imc_nn_x4 rv64imc_nn_x3
++HWLOOP_SUPPORTED    1
++
++deriv syn_sram_rv64imc_nn_x3 rv64imc_nn_x3 syn_sram_rv32e
++deriv syn_sram_rv64imc_nn_x4 rv64imc_nn_x4 syn_sram_rv32e
+diff --git a/config/rv32e/config.vh b/config/rv32e/config.vh
+index bf53523..e899031 100644
+--- a/config/rv32e/config.vh
++++ b/config/rv32e/config.vh
+@@ -229,3 +229,5 @@ localparam logic LATCH_BASED_REGISTERFILE = 1; // integer register file built fr
+ // Project custom extensions (DeiT W8A8): packed INT8 MAC and requantization
+ localparam logic XQMAC_SUPPORTED = 0;
+ localparam logic XREQUANT_SUPPORTED = 0;
++localparam logic POSTINC_SUPPORTED = 0;
++localparam logic HWLOOP_SUPPORTED = 0;
+diff --git a/config/rv32gc/config.vh b/config/rv32gc/config.vh
+index 5b43bb5..41f2477 100644
+--- a/config/rv32gc/config.vh
++++ b/config/rv32gc/config.vh
+@@ -233,3 +233,5 @@ localparam logic LATCH_BASED_REGISTERFILE = 0; // integer register file built fr
+ // Project custom extensions (DeiT W8A8): packed INT8 MAC and requantization
+ localparam logic XQMAC_SUPPORTED = 0;
+ localparam logic XREQUANT_SUPPORTED = 0;
++localparam logic POSTINC_SUPPORTED = 0;
++localparam logic HWLOOP_SUPPORTED = 0;
+diff --git a/config/rv32i/config.vh b/config/rv32i/config.vh
+index b58760e..6a80665 100644
+--- a/config/rv32i/config.vh
++++ b/config/rv32i/config.vh
+@@ -229,3 +229,5 @@ localparam logic LATCH_BASED_REGISTERFILE = 1; // integer register file built fr
+ // Project custom extensions (DeiT W8A8): packed INT8 MAC and requantization
+ localparam logic XQMAC_SUPPORTED = 0;
+ localparam logic XREQUANT_SUPPORTED = 0;
++localparam logic POSTINC_SUPPORTED = 0;
++localparam logic HWLOOP_SUPPORTED = 0;
+diff --git a/config/rv32imc/config.vh b/config/rv32imc/config.vh
+index f263a8b..4257f64 100644
+--- a/config/rv32imc/config.vh
++++ b/config/rv32imc/config.vh
+@@ -229,3 +229,5 @@ localparam logic LATCH_BASED_REGISTERFILE = 1; // integer register file built fr
+ // Project custom extensions (DeiT W8A8): packed INT8 MAC and requantization
+ localparam logic XQMAC_SUPPORTED = 0;
+ localparam logic XREQUANT_SUPPORTED = 0;
++localparam logic POSTINC_SUPPORTED = 0;
++localparam logic HWLOOP_SUPPORTED = 0;
+diff --git a/config/rv32imcb/config.vh b/config/rv32imcb/config.vh
+index 40d160f..4d37f37 100644
+--- a/config/rv32imcb/config.vh
++++ b/config/rv32imcb/config.vh
+@@ -231,3 +231,5 @@ localparam logic LATCH_BASED_REGISTERFILE = 1; // integer register file built fr
+ // Project custom extensions (DeiT W8A8): packed INT8 MAC and requantization
+ localparam logic XQMAC_SUPPORTED = 0;
+ localparam logic XREQUANT_SUPPORTED = 0;
++localparam logic POSTINC_SUPPORTED = 0;
++localparam logic HWLOOP_SUPPORTED = 0;
+diff --git a/config/rv64gc/config.vh b/config/rv64gc/config.vh
+index ceb8477..99d9a2d 100644
+--- a/config/rv64gc/config.vh
++++ b/config/rv64gc/config.vh
+@@ -234,3 +234,5 @@ localparam logic LATCH_BASED_REGISTERFILE = 0; // integer register file built fr
+ // Project custom extensions (DeiT W8A8): packed INT8 MAC and requantization
+ localparam logic XQMAC_SUPPORTED = 0;
+ localparam logic XREQUANT_SUPPORTED = 0;
++localparam logic POSTINC_SUPPORTED = 0;
++localparam logic HWLOOP_SUPPORTED = 0;
+diff --git a/config/rv64i/config.vh b/config/rv64i/config.vh
+index ebb97d8..dd8e57f 100644
+--- a/config/rv64i/config.vh
++++ b/config/rv64i/config.vh
+@@ -228,3 +228,5 @@ localparam logic LATCH_BASED_REGISTERFILE = 0; // integer register file built fr
+ // Project custom extensions (DeiT W8A8): packed INT8 MAC and requantization
+ localparam logic XQMAC_SUPPORTED = 0;
+ localparam logic XREQUANT_SUPPORTED = 0;
++localparam logic POSTINC_SUPPORTED = 0;
++localparam logic HWLOOP_SUPPORTED = 0;
+diff --git a/config/shared/parameter-defs.vh b/config/shared/parameter-defs.vh
+index 5ee55dd..05f6f81 100644
+--- a/config/shared/parameter-defs.vh
++++ b/config/shared/parameter-defs.vh
+@@ -51,6 +51,8 @@ localparam cvw_t P = '{
+   IDIV_ON_FPU :        IDIV_ON_FPU,
+   XQMAC_SUPPORTED :    XQMAC_SUPPORTED,
+   XREQUANT_SUPPORTED : XREQUANT_SUPPORTED,
++  POSTINC_SUPPORTED :  POSTINC_SUPPORTED,
++  HWLOOP_SUPPORTED :   HWLOOP_SUPPORTED,
+   PMP_ENTRIES :        PMP_ENTRIES,
+   PMP_G :               PMP_G,
+   RESET_VECTOR :        RESET_VECTOR,
+diff --git a/src/cvw.sv b/src/cvw.sv
+index 4533073..ed041df 100644
+--- a/src/cvw.sv
++++ b/src/cvw.sv
+@@ -135,6 +135,8 @@ typedef struct packed {
+   logic         IDIV_ON_FPU;
+   logic         XQMAC_SUPPORTED;     // xqmac8: rd += dot8(int8 rs1, int8 rs2)
+   logic         XREQUANT_SUPPORTED;  // xrequant: sat8(round(rs1 * rs2 / 2^31))
++  logic         POSTINC_SUPPORTED;   // ld.pi: rd = M64[rs1]; rs1 += imm
++  logic         HWLOOP_SUPPORTED;    // lp.setup: zero-overhead single-level hardware loop
+ 
+   // Legal number of PMP entries are 0, 16, or 64
+   int           PMP_ENTRIES;
+diff --git a/src/ieu/controller.sv b/src/ieu/controller.sv
+index a342b4f..2e59b8f 100644
+--- a/src/ieu/controller.sv
++++ b/src/ieu/controller.sv
+@@ -62,6 +62,10 @@ module controller import cvw::*; #(parameter cvw_t P) (
+   output logic [1:0]  ForwardCE,               // Forwarding select for the xqmac8 accumulator (rd read as a source)
+   output logic        XqmacE, XrequantE,       // Custom-0 xqmac8 / xrequant in Execute stage (to MDU)
+   output logic        MDUDepStallD,            // Stall caused by an instruction depending on an MDU result (perf counter)
++  output logic        PostIncE,                // ld.pi in Execute: memory address = rs1 (not rs1 + imm)
++  output logic        PostIncW,                // ld.pi in Writeback: second register write rs1 <- rs1 + imm
++  output logic [4:0]  Rs1W,                    // rs1 of the Writeback instruction (ld.pi second destination)
++  output logic        LpSetupE,                // lp.setup in Execute (loads the hardware-loop registers in the IFU)
+   // Memory stage control signals
+   input  logic        StallM, FlushM,          // Stall, flush Memory stage
+   output logic [1:0]  MemRWE,                  // Mem read/write: MemRWE[1] = 1 for read, MemRWE[0] = 1 for write
+@@ -156,6 +160,10 @@ module controller import cvw::*; #(parameter cvw_t P) (
+   logic        BUW64D;                         // Indicates if it is a .uw type B instruction in Decode Stage
+   logic        XqmacFunctD, XrequantFunctD;    // Custom-0 funct3/funct7 decode for xqmac8 / xrequant
+   logic        XqmacD, XrequantD;              // xqmac8 / xrequant in Decode stage
++  logic        PostIncFunctD, LpSetupFunctD;   // custom-1 decode for ld.pi / lp.setup
++  logic        PostIncD, PostIncM;             // ld.pi in Decode / Memory
++  logic        LpSetupD;                       // lp.setup in Decode
++  logic [4:0]  Rs1M;                           // rs1 of the Memory instruction (ld.pi second destination)
+ 
+   // Extract fields
+   assign OpD     = InstrD[6:0];
+@@ -244,6 +252,12 @@ module controller import cvw::*; #(parameter cvw_t P) (
+   assign XqmacFunctD    = P.XQMAC_SUPPORTED    & (P.XLEN == 64) & (Funct7D == 7'b0000000) & (Funct3D == 3'b000);
+   assign XrequantFunctD = P.XREQUANT_SUPPORTED & (P.XLEN == 64) & (Funct7D == 7'b0000000) & (Funct3D == 3'b001);
+ 
++  // Custom-1 (opcode 0101011) extension instructions, RV64 only
++  //   ld.pi    rd, (rs1), imm : funct3 = 011             rd = M64[rs1]; rs1 = rs1 + sext(imm)
++  //   lp.setup rs1, imm       : funct3 = 000, rd = x0    lp_start = pc + 4; lp_end = pc + sext(imm); lp_count = rs1
++  assign PostIncFunctD = P.POSTINC_SUPPORTED & (P.XLEN == 64) & (Funct3D == 3'b011);
++  assign LpSetupFunctD = P.HWLOOP_SUPPORTED  & (P.XLEN == 64) & (Funct3D == 3'b000) & (RdD == 5'b0);
++
+   // Main Instruction Decoder
+   /* verilator lint_off CASEINCOMPLETE */
+   always_comb begin
+@@ -290,6 +304,10 @@ module controller import cvw::*; #(parameter cvw_t P) (
+                       ControlsD = `CTRLW'b1_000_00_00_011_0_0_0_0_1_0_0_0_1_00_0_0; // W-type Multiply/Divide
+       7'b0001011: if (XqmacFunctD | XrequantFunctD)
+                       ControlsD = `CTRLW'b1_000_00_00_011_0_0_0_0_0_0_0_0_1_00_0_0; // custom-0: xqmac8 / xrequant execute in the MDU
++      7'b0101011: if (PostIncFunctD)
++                      ControlsD = `CTRLW'b1_000_01_10_001_0_0_0_0_0_0_0_0_0_00_0_0; // ld.pi: a 64-bit load; ALU computes rs1 + imm for the rs1 update
++                  else if (LpSetupFunctD)
++                      ControlsD = `CTRLW'b0_000_11_00_000_0_0_0_0_0_0_0_0_0_00_0_0; // lp.setup: ALU computes pc + imm (lp_end) like auipc, no register write
+       7'b1100011: if (BFunctD)
+                       ControlsD = `CTRLW'b0_010_11_00_000_1_0_0_0_0_0_0_0_0_00_0_0; // branches
+       7'b1100111: if (JRFunctD)
+@@ -315,6 +333,8 @@ module controller import cvw::*; #(parameter cvw_t P) (
+ 
+   assign XqmacD    = (OpD == 7'b0001011) & XqmacFunctD    & ~IllegalIEUFPUInstrD;
+   assign XrequantD = (OpD == 7'b0001011) & XrequantFunctD & ~IllegalIEUFPUInstrD;
++  assign PostIncD  = (OpD == 7'b0101011) & PostIncFunctD  & ~IllegalIEUFPUInstrD;
++  assign LpSetupD  = (OpD == 7'b0101011) & LpSetupFunctD  & ~IllegalIEUFPUInstrD;
+ 
+   assign CSRZeroSrcD = (Rs1D == 0);                                     // Is a CSR instruction using zero as the source?
+   assign CSRWriteD = CSRReadD & !(CSRZeroSrcD & InstrD[13]);            // Don't write if setting or clearing zeros
+@@ -439,7 +459,7 @@ module controller import cvw::*; #(parameter cvw_t P) (
+   flopenrc #(5)  Rs1EReg(clk, reset, FlushE, ~StallE, Rs1D, Rs1E);
+   flopenrc #(5)  Rs2EReg(clk, reset, FlushE, ~StallE, Rs2D, Rs2E);
+   flopenrc #(5)  RdEReg(clk, reset, FlushE, ~StallE, RdD, RdE);
+-  flopenrc #(2)  XcustomEReg(clk, reset, FlushE, ~StallE, {XqmacD, XrequantD}, {XqmacE, XrequantE});
++  flopenrc #(4)  XcustomEReg(clk, reset, FlushE, ~StallE, {XqmacD, XrequantD, PostIncD, LpSetupD}, {XqmacE, XrequantE, PostIncE, LpSetupE});
+ 
+   // Branch Logic
+   //  The comparator handles both signed and unsigned branches using BranchSignedE
+@@ -462,36 +482,34 @@ module controller import cvw::*; #(parameter cvw_t P) (
+                              {RegWriteE, ResultSrcE, MemRWE, CSRReadE, CSRWriteE, PrivilegedE, Funct3E, FWriteIntE, AtomicE, InvalidateICacheE, FlushDCacheE, FenceE, InstrValidE, IntDivE, CMOpE, LSUPrefetchE},
+                              {RegWriteM, ResultSrcM, MemRWM, CSRReadM, CSRWriteM, PrivilegedM, Funct3M, FWriteIntM, AtomicM, InvalidateICacheM, FlushDCacheM, FenceM, InstrValidM, IntDivM, CMOpM, LSUPrefetchM});
+   flopenrc #(5)  RdMReg(clk, reset, FlushM, ~StallM, RdE, RdM);
++  flopenrc #(6)  PostIncMReg(clk, reset, FlushM, ~StallM, {PostIncE, Rs1E}, {PostIncM, Rs1M});
+ 
+   // Writeback stage pipeline control register
+   flopenrc #(5) controlregW(clk, reset, FlushW, ~StallW,
+                             {RegWriteM, ResultSrcM, IntDivM},
+                             {RegWriteW, ResultSrcW, IntDivW});
+   flopenrc #(5) RdWReg(clk, reset, FlushW, ~StallW, RdM, RdW);
++  flopenrc #(6) PostIncWReg(clk, reset, FlushW, ~StallW, {PostIncM, Rs1M}, {PostIncW, Rs1W});
+ 
+   // Flush F, D, and E stages on a CSR write or Fence.I or SFence.VMA
+   assign CSRWriteFenceM = CSRWriteM | FenceM;
+ 
+-  // Forwarding logic: 10 forwards IFResultM from Memory stage, 01 forwards ResultW from Writeback stage
+-  always_comb begin
+-    ForwardAE = 2'b00;
+-    ForwardBE = 2'b00;
+-    if (Rs1E != 5'b0)
+-      if      ((Rs1E == RdM) & RegWriteM) ForwardAE = 2'b10;
+-      else if ((Rs1E == RdW) & RegWriteW) ForwardAE = 2'b01;
+-
+-    if (Rs2E != 5'b0)
+-      if      ((Rs2E == RdM) & RegWriteM) ForwardBE = 2'b10;
+-      else if ((Rs2E == RdW) & RegWriteW) ForwardBE = 2'b01;
+-  end
+-
++  // Forwarding logic: 10 forwards IFResultM from Memory stage, 01 forwards ResultW from Writeback stage,
++  // 11 forwards IFResultW: the rs1 + imm update of an ld.pi in Writeback (its second destination).
++  // In Memory, an ld.pi's IFResultM already is rs1 + imm (ALU result), so 10 serves both destinations.
++  // Priority: youngest stage first; within a stage the primary destination rd wins (rd == rs1 → load data).
++  function automatic logic [1:0] fwdsel(input logic [4:0] Rs);
++    if (Rs == 5'b0)                                    fwdsel = 2'b00;
++    else if (((Rs == RdM) & RegWriteM) | (PostIncM & (Rs == Rs1M))) fwdsel = 2'b10;
++    else if ((Rs == RdW) & RegWriteW)                  fwdsel = 2'b01;
++    else if (PostIncW & (Rs == Rs1W))                  fwdsel = 2'b11;
++    else                                               fwdsel = 2'b00;
++  endfunction
++
++  assign ForwardAE = fwdsel(Rs1E);
++  assign ForwardBE = fwdsel(Rs2E);
+   // xqmac8 reads rd as its accumulator: third forwarding path, same priority as A/B
+-  always_comb begin
+-    ForwardCE = 2'b00;
+-    if (XqmacE & (RdE != 5'b0))
+-      if      ((RdE == RdM) & RegWriteM) ForwardCE = 2'b10;
+-      else if ((RdE == RdW) & RegWriteW) ForwardCE = 2'b01;
+-  end
++  assign ForwardCE = XqmacE ? fwdsel(RdE) : 2'b00;
+ 
+   // Stall on dependent operations that finish in Mem Stage and can't bypass in time
+   // Structural hazard causes stall if any of these events occur
+diff --git a/src/ieu/datapath.sv b/src/ieu/datapath.sv
+index 33995f6..05960d6 100644
+--- a/src/ieu/datapath.sv
++++ b/src/ieu/datapath.sv
+@@ -30,6 +30,9 @@ module datapath import cvw::*; #(parameter cvw_t P) (
+   input  logic              StallE, FlushE,          // Stall, flush Execute stage
+   input  logic [1:0]        ForwardAE, ForwardBE,    // Forward ALU operands from later stages
+   input  logic [1:0]        ForwardCE,               // Forward xqmac8 accumulator (rd as source) from later stages
++  input  logic              PostIncE,                // ld.pi in Execute: memory address is rs1
++  input  logic              PostIncW,                // ld.pi in Writeback: write rs1 <- rs1 + imm on the second port
++  input  logic [4:0]        Rs1W,                    // rs1 of the Writeback instruction
+   input  logic              W64E, UW64E,             // W64/.uw-type instruction
+   input  logic              SubArithE,               // Subtraction or arithmetic shift
+   input  logic              ALUSrcAE, ALUSrcBE,      // ALU operands
+@@ -86,7 +89,8 @@ module datapath import cvw::*; #(parameter cvw_t P) (
+ 
+   // Decode stage
+   logic [P.XLEN-1:0] R3D;                            // Third read port: rd of the instruction in Decode (xqmac8 accumulator)
+-  regfile #(P.XLEN, P.E_SUPPORTED, P.LATCH_BASED_REGISTERFILE) regf(clk, reset, RegWriteW, Rs1D, Rs2D, RdW, InstrD[11:7], ResultW, R1D, R2D, R3D);
++  regfile #(P.XLEN, P.E_SUPPORTED, P.LATCH_BASED_REGISTERFILE) regf(clk, reset, RegWriteW, Rs1D, Rs2D, RdW, InstrD[11:7],
++    P.POSTINC_SUPPORTED & PostIncW, Rs1W, IFResultW, ResultW, R1D, R2D, R3D);
+   extend #(P)        ext(.InstrD(InstrD[31:7]), .ImmSrcD, .ImmExtD);
+ 
+   // Execute stage pipeline register and logic
+@@ -94,12 +98,13 @@ module datapath import cvw::*; #(parameter cvw_t P) (
+   flopenrc #(P.XLEN) RD2EReg(clk, reset, FlushE, ~StallE, R2D, R2E);
+   flopenrc #(P.XLEN) ImmExtEReg(clk, reset, FlushE, ~StallE, ImmExtD, ImmExtE);
+ 
+-  mux3  #(P.XLEN)  faemux(R1E, ResultW, IFResultM, ForwardAE, ForwardedSrcAE);
+-  mux3  #(P.XLEN)  fbemux(R2E, ResultW, IFResultM, ForwardBE, ForwardedSrcBE);
++  // Forwarding: 00 register file, 01 ResultW, 10 IFResultM, 11 IFResultW (ld.pi pointer update in Writeback)
++  mux4  #(P.XLEN)  faemux(R1E, ResultW, IFResultM, IFResultW, ForwardAE, ForwardedSrcAE);
++  mux4  #(P.XLEN)  fbemux(R2E, ResultW, IFResultM, IFResultW, ForwardBE, ForwardedSrcBE);
+   if (P.XQMAC_SUPPORTED) begin : xqmacsrc
+     logic [P.XLEN-1:0] R3E;
+     flopenrc #(P.XLEN) RD3EReg(clk, reset, FlushE, ~StallE, R3D, R3E);
+-    mux3  #(P.XLEN)  fcemux(R3E, ResultW, IFResultM, ForwardCE, ForwardedSrcCE);
++    mux4  #(P.XLEN)  fcemux(R3E, ResultW, IFResultM, IFResultW, ForwardCE, ForwardedSrcCE);
+   end else begin : noxqmacsrc
+     assign ForwardedSrcCE = '0;
+   end
+@@ -109,7 +114,12 @@ module datapath import cvw::*; #(parameter cvw_t P) (
+   alu   #(P)       alu(SrcAE, SrcBE, W64E, UW64E, SubArithE, ALUSelectE, BSelectE, ZBBSelectE, Funct3E, Funct7E, Rs2E, BALUControlE, BMUActiveE, CZeroE, ALUResultE, IEUAdrRawE);
+   // jalr sets the least significant bit of the target address to zero.  jal and branch targets are
+   // always even, so masking on JumpE alone is sufficient and leaves load/store addresses untouched.
+-  assign IEUAdrE = {IEUAdrRawE[P.XLEN-1:1], IEUAdrRawE[0] & ~JumpE};
++  // ld.pi accesses memory at rs1; the ALU's rs1 + imm becomes the pointer update (IEUResultE)
++  if (P.POSTINC_SUPPORTED) begin : postincadr
++    assign IEUAdrE = PostIncE ? ForwardedSrcAE : {IEUAdrRawE[P.XLEN-1:1], IEUAdrRawE[0] & ~JumpE};
++  end else begin : adr
++    assign IEUAdrE = {IEUAdrRawE[P.XLEN-1:1], IEUAdrRawE[0] & ~JumpE};
++  end
+   mux2  #(P.XLEN)  altresultmux(ImmExtE, PCLinkE, JumpE, AltResultE);
+   mux2  #(P.XLEN)  ieuresultmux(ALUResultE, AltResultE, ALUResultSrcE, IEUResultE);
+ 
+diff --git a/src/ieu/ieu.sv b/src/ieu/ieu.sv
+index 6394201..cdbd8b9 100644
+--- a/src/ieu/ieu.sv
++++ b/src/ieu/ieu.sv
+@@ -36,6 +36,7 @@ module ieu import cvw::*; #(parameter cvw_t P) (
+   output logic [P.XLEN-1:0] ForwardedSrcCE,                   // xqmac8 accumulator after forwarding
+   output logic              XqmacE, XrequantE,                // custom-0 instructions in Execute stage
+   output logic              MDUDepStallD,                     // stall on MDU result dependency (perf counter)
++  output logic              LpSetupE,                         // lp.setup in Execute (to IFU hardware loop)
+   output logic [4:0]        RdE,                              // Destination register
+   output logic              MDUActiveE,                       // Mul/Div instruction being executed
+   output logic [3:0]        CMOpM,                            // 1: cbo.inval; 2: cbo.clean; 4: cbo.flush; 8: cbo.zero
+@@ -93,6 +94,8 @@ module ieu import cvw::*; #(parameter cvw_t P) (
+   logic [4:0] Rs1D, Rs2D;
+   logic [4:0] Rs2E;                                           // Source registers
+   logic [1:0] ForwardAE, ForwardBE, ForwardCE;                // Select signals for forwarding multiplexers
++  logic       PostIncE, PostIncW;                              // ld.pi in Execute / Writeback
++  logic [4:0] Rs1W;                                            // rs1 of the Writeback instruction
+   logic       RegWriteW;                                      // Register will be written in Writeback stage
+   logic       BranchSignedE;                                  // Branch does signed comparison on operands
+   logic       BMUActiveE;                                     // Bit manipulation instruction being executed
+@@ -106,14 +109,14 @@ module ieu import cvw::*; #(parameter cvw_t P) (
+     .PCSrcE, .ALUSrcAE, .ALUSrcBE, .ALUResultSrcE, .ALUSelectE,
+     .Funct3E, .Funct7E, .IntDivE, .W64E, .UW64E, .SubArithE, .BranchD, .BranchE, .JumpD, .JumpE,
+     .BranchSignedE, .BSelectE, .ZBBSelectE, .BALUControlE, .BMUActiveE, .CZeroE, .MDUActiveE,
+-    .FCvtIntE, .ForwardAE, .ForwardBE, .ForwardCE, .XqmacE, .XrequantE, .MDUDepStallD, .CMOpM, .IFUPrefetchE, .LSUPrefetchM,
++    .FCvtIntE, .ForwardAE, .ForwardBE, .ForwardCE, .XqmacE, .XrequantE, .MDUDepStallD, .PostIncE, .PostIncW, .Rs1W, .LpSetupE, .CMOpM, .IFUPrefetchE, .LSUPrefetchM,
+     .StallM, .FlushM, .MemRWE, .MemRWM, .CSRReadM, .CSRWriteM, .PrivilegedM, .AtomicM, .Funct3M,
+     .FlushDCacheM, .InstrValidM, .InstrValidE, .InstrValidD, .FWriteIntM,
+     .StallW, .FlushW, .RegWriteW, .IntDivW, .ResultSrcW, .CSRWriteFenceM, .InvalidateICacheM,
+     .RdW, .RdE, .RdM);
+ 
+   datapath #(P) dp(
+-    .clk, .reset, .ImmSrcD, .InstrD, .Rs1D, .Rs2D, .Rs2E, .StallE, .FlushE, .ForwardAE, .ForwardBE, .ForwardCE, .ForwardedSrcCE, .W64E, .UW64E, .SubArithE,
++    .clk, .reset, .ImmSrcD, .InstrD, .Rs1D, .Rs2D, .Rs2E, .StallE, .FlushE, .ForwardAE, .ForwardBE, .ForwardCE, .ForwardedSrcCE, .PostIncE, .PostIncW, .Rs1W, .W64E, .UW64E, .SubArithE,
+     .Funct3E, .Funct7E, .ALUSrcAE, .ALUSrcBE, .ALUResultSrcE, .ALUSelectE, .JumpE, .BranchSignedE,
+     .PCE, .PCLinkE, .FlagsE, .IEUAdrE, .ForwardedSrcAE, .ForwardedSrcBE, .BSelectE, .ZBBSelectE, .BALUControlE, .BMUActiveE, .CZeroE,
+     .StallM, .FlushM, .FWriteIntM, .FIntResM, .SrcAM, .WriteDataM, .FCvtIntW,
+diff --git a/src/ieu/regfile.sv b/src/ieu/regfile.sv
+index c9a2978..b5ed494 100644
+--- a/src/ieu/regfile.sv
++++ b/src/ieu/regfile.sv
+@@ -21,6 +21,9 @@ module regfile #(parameter XLEN, E_SUPPORTED, LATCH_BASED) (
+   input  logic             we3,                 // Write enable
+   input  logic [4:0]       a1, a2, a3,          // Source registers to read (a1, a2), destination register to write (a3)
+   input  logic [4:0]       a4,                  // Third read port (xqmac8 accumulator = rd); unused logic is removed in synthesis when not connected
++  input  logic             we5,                 // Second write port enable (ld.pi pointer update)
++  input  logic [4:0]       a5,                  // Second write port address
++  input  logic [XLEN-1:0]  wd5,                 // Second write port data
+   input  logic [XLEN-1:0]  wd3,                 // Write data for port 3
+   output logic [XLEN-1:0]  rd1, rd2,            // Read data for ports 1, 2
+   output logic [XLEN-1:0]  rd4);                // Read data for third read port
+@@ -54,7 +57,10 @@ module regfile #(parameter XLEN, E_SUPPORTED, LATCH_BASED) (
+   end else begin : regs
+     always_ff @(negedge clk)
+       if (reset) for (i=1; i<NUMREGS; i++) rf[i] <= '0;
+-      else       if (we3)                  rf[a3] <= wd3;
++      else begin
++        if (we5 & (a5 != 0))                rf[a5] <= wd5;   // ld.pi pointer update (unused: tied off when POSTINC_SUPPORTED = 0)
++        if (we3)                            rf[a3] <= wd3;   // written last: the primary destination wins when a3 == a5
++      end
+   end
+ 
+   assign rd1 = (a1 != 0) ? rf[a1] : 0;
+diff --git a/src/ifu/bpred/bpred.sv b/src/ifu/bpred/bpred.sv
+index 3e8011c..cb6527e 100644
+--- a/src/ifu/bpred/bpred.sv
++++ b/src/ifu/bpred/bpred.sv
+@@ -42,6 +42,11 @@ module bpred import cvw::*; #(parameter cvw_t P) (
+   input  logic [P.XLEN-1:0] IEUAdrE,                   // The branch/jump target address
+   input  logic [P.XLEN-1:0] IEUAdrM,                   // The branch/jump target address
+   input  logic [P.XLEN-1:0] PCLinkE,                   // The address following the branch instruction. (AKA Fall through address)
++  // Hardware loop (hwloop.sv); all zero when HWLOOP_SUPPORTED = 0
++  input  logic              LoopActiveF,               // loop running: ignore predictions inside the body
++  input  logic              LoopBackF,                 // fetch LpStart next
++  input  logic              LoopBackE,                 // Execute instruction was followed by a loop-back
++  input  logic [P.XLEN-1:0] LpStart,                   // loop-back target
+   output logic [3:0]        IClassM,                   // The valid instruction class. 1-hot encoded as {call, return, jump, branch}
+ 
+   // Report branch prediction status
+@@ -162,11 +167,13 @@ module bpred import cvw::*; #(parameter cvw_t P) (
+     assign BPPCSrcF = (BPBranchF & BPDirF[1]) | BPJumpF;
+     mux2 #(P.XLEN) pcmuxbp(BPBTAF, RASPCF, BPReturnF, BPPCF);
+     // Selects the BP or PC+2/4.
+-    mux2 #(P.XLEN) pcmux0(PCPlus2or4F, BPPCF, BPPCSrcF, PC0NextF);
++    // Hardware loop: loop-back has priority; predictions are ignored while a loop is active
++    assign PC0NextF = LoopBackF ? LpStart : ((BPPCSrcF & ~LoopActiveF) ? BPPCF : PCPlus2or4F);
+     // If the prediction is wrong select the correct address.
+     mux2 #(P.XLEN) pcmux1(PC0NextF, PCCorrectE, BPWrongE, PC1NextF);
+     // Correct branch/jump target.
+-    mux2 #(P.XLEN) pccorrectemux(PCLinkE, IEUAdrE, PCSrcE, PCCorrectE);
++    // after the last body instruction of a looping hardware loop the correct next PC is LpStart
++    assign PCCorrectE = LoopBackE ? LpStart : (PCSrcE ? IEUAdrE : PCLinkE);
+ 
+     // If the fence/csrw was predicted as a taken branch then we select PCF, rather than PCE.
+     // Effectively this is PCM+4 or the non-existent PCLinkM
+diff --git a/src/ifu/hwloop.sv b/src/ifu/hwloop.sv
+new file mode 100644
+index 0000000..478819b
+--- /dev/null
++++ b/src/ifu/hwloop.sv
+@@ -0,0 +1,57 @@
++///////////////////////////////////////////
++// hwloop.sv
++//
++// Zero-overhead single-level hardware loop (custom-1 lp.setup), decided in the Fetch stage.
++//
++//   lp.setup rs1, imm   (Execute):  LpStart = pc + 4, LpEnd = pc + imm, LpCount = rs1
++//   Fetch:  when PCF == LpEnd and LpCount > 1, the next fetch address is LpStart and LpCount
++//           is decremented; when LpCount == 1 the fetch falls through and the loop ends.
++//
++// Correctness relies on the architectural restrictions of lp.setup:
++//   * the body has at least 3 instructions, so LpEnd is never fetched before lp.setup has
++//     written the loop registers (lp.setup in Execute <=> body instruction 2 in Fetch);
++//   * the body contains no branches, jumps or trapping instructions, so a body instruction is
++//     never flushed after its loop-back decision was made;
++//   * while the loop is active the branch predictor is ignored (no false BTB redirects in the body).
++// The loop-back decision travels with the LpEnd instruction (LoopBackE) so that the branch
++// predictor's Execute-stage check accepts LpStart as the correct next PC.
++///////////////////////////////////////////
++
++module hwloop import cvw::*; #(parameter cvw_t P) (
++  input  logic              clk, reset,
++  input  logic              StallF, StallD, StallE, FlushD, FlushE, FlushM,
++  input  logic              LpSetupE,              // lp.setup in Execute
++  input  logic [P.XLEN-1:0] LpCountE,              // rs1 of lp.setup (forwarded)
++  input  logic [P.XLEN-1:0] LpEndE,                // pc + imm computed by the ALU (IEUAdrE)
++  input  logic [P.XLEN-1:0] LpStartE,              // pc + 4 of lp.setup (PCLinkE)
++  input  logic [P.XLEN-1:0] PCF,                   // Fetch address
++  output logic              LoopActiveF,           // a hardware loop is running
++  output logic              LoopBackF,             // the next fetch address is LpStart
++  output logic              LoopBackE,             // the Execute instruction was followed by a loop-back
++  output logic [P.XLEN-1:0] LpStart                // loop-back target
++);
++
++  logic [P.XLEN-1:0] LpEnd, LpCount;
++  logic              LoopHitF, LpWriteE, FetchAdvanceF, LoopBackD;
++
++  assign LoopActiveF   = (LpCount != '0);
++  assign LoopHitF      = LoopActiveF & (PCF == LpEnd);
++  assign LoopBackF     = LoopHitF & (LpCount != 'd1);
++  assign LpWriteE      = LpSetupE & ~StallE & ~FlushM;     // lp.setup leaves Execute and is not squashed
++  assign FetchAdvanceF = ~StallF & ~FlushD;                // the Fetch instruction moves on to Decode
++
++  always_ff @(posedge clk)
++    if (reset) begin
++      LpCount <= '0;
++      LpStart <= '0;
++      LpEnd   <= '0;
++    end else if (LpWriteE) begin
++      LpCount <= LpCountE;
++      LpStart <= LpStartE;
++      LpEnd   <= LpEndE;
++    end else if (LoopHitF & FetchAdvanceF)
++      LpCount <= LpCount - 'd1;                            // 1 -> 0 ends the loop
++
++  flopenrc #(1) LoopBackDReg(clk, reset, FlushD, ~StallD, LoopBackF, LoopBackD);
++  flopenrc #(1) LoopBackEReg(clk, reset, FlushE, ~StallE, LoopBackD, LoopBackE);
++endmodule
+diff --git a/src/ifu/ifu.sv b/src/ifu/ifu.sv
+index e5c1ec5..101c1a5 100644
+--- a/src/ifu/ifu.sv
++++ b/src/ifu/ifu.sv
+@@ -38,6 +38,8 @@ module ifu import cvw::*; #(parameter cvw_t P) (
+   // Execute
+   output logic [P.XLEN-1:0]        PCLinkE,                                  // The address following the branch instruction. (AKA Fall through address)
+   input  logic                     PCSrcE,                                   // Execution stage branch is taken
++  input  logic                     LpSetupE,                                 // lp.setup in Execute (hardware loop)
++  input  logic [P.XLEN-1:0]        LpCountE,                                 // lp.setup iteration count (rs1)
+   input  logic [P.XLEN-1:0]        IEUAdrE,                                  // The branch/jump target address
+   input  logic [P.XLEN-1:0]        IEUAdrM,                                  // The branch/jump target address
+   output logic [P.XLEN-1:0]        PCE,                                      // Execution stage instruction address
+@@ -382,13 +384,28 @@ module ifu import cvw::*; #(parameter cvw_t P) (
+   ////////////////////////////////////////////////////////////////////////////////////////////////
+   // Branch and Jump Predictor
+   ////////////////////////////////////////////////////////////////////////////////////////////////
++  ////////////////////////////////////////////////////////////////////////////////////////////////
++  // Hardware loop (custom lp.setup); requires the dynamic branch predictor
++  ////////////////////////////////////////////////////////////////////////////////////////////////
++  logic              LoopActiveF, LoopBackF, LoopBackE;
++  logic [P.XLEN-1:0] LpStart;
++  if (P.HWLOOP_SUPPORTED) begin : hwloop
++    hwloop #(P) hwloop(.clk, .reset, .StallF, .StallD, .StallE, .FlushD, .FlushE, .FlushM,
++      .LpSetupE, .LpCountE, .LpEndE(IEUAdrE), .LpStartE(PCLinkE), .PCF,
++      .LoopActiveF, .LoopBackF, .LoopBackE, .LpStart);
++  end else begin : nohwloop
++    assign {LoopActiveF, LoopBackF, LoopBackE} = '0;
++    assign LpStart = '0;
++  end
++
+   if (P.BPRED_SUPPORTED) begin : bpred
+     bpred #(P) bpred(.clk, .reset,
+                 .StallF, .StallD, .StallE, .StallM, .StallW,
+                 .FlushD, .FlushE, .FlushM, .FlushW, .InstrValidD, .InstrValidE,
+                 .BranchD, .BranchE, .JumpD, .JumpE,
+                 .InstrD, .PCNextF, .PCPlus2or4F, .PC1NextF, .PCE, .PCM, .PCSrcE, .IEUAdrE, .IEUAdrM, .PCF, .NextValidPCE,
+-                .PCD, .PCLinkE, .IClassM, .BPWrongE, .BPRedirectD, .PostSpillInstrRawF, .BPWrongM,
++                .PCD, .PCLinkE, .LoopActiveF, .LoopBackF, .LoopBackE, .LpStart,
++                .IClassM, .BPWrongE, .BPRedirectD, .PostSpillInstrRawF, .BPWrongM,
+                 .BPDirWrongM, .BTAWrongM, .RASPredPCWrongM, .IClassWrongM);
+ 
+   end else begin : bpred
+diff --git a/src/privileged/csrc.sv b/src/privileged/csrc.sv
+index cf95b67..2d8e220 100644
+--- a/src/privileged/csrc.sv
++++ b/src/privileged/csrc.sv
+@@ -126,7 +126,9 @@ module csrc import cvw::*; #(parameter cvw_t P) (
+     assign CounterEvent[25] = (InstrM[6:0] == 7'b0001011) & (InstrM[31:25] == 7'b0) & (InstrM[14:12] == 3'b000) & InstrValidNotFlushedM; // xqmac8 retired
+     assign CounterEvent[26] = (InstrM[6:0] == 7'b0001011) & (InstrM[31:25] == 7'b0) & (InstrM[14:12] == 3'b001) & InstrValidNotFlushedM; // xrequant retired
+     assign CounterEvent[27] = MDUDepStallM;                                              // stalls waiting on a mul/div/xqmac8/xrequant result
+-    assign CounterEvent[31:28] = '0; // eventually give these sources, including FP instructions, I$/D$ misses, branches and mispredictions
++    assign CounterEvent[28] = (InstrM[6:0] == 7'b0101011) & (InstrM[14:12] == 3'b011) & InstrValidNotFlushedM; // ld.pi retired
++    assign CounterEvent[29] = (InstrM[6:0] == 7'b0101011) & (InstrM[14:12] == 3'b000) & InstrValidNotFlushedM; // lp.setup retired
++    assign CounterEvent[31:30] = '0; // eventually give these sources, including FP instructions, I$/D$ misses, branches and mispredictions
+   end else begin : cevent
+     assign CounterEvent[31:3] = '0;
+   end
+diff --git a/src/wally/wallypipelinedcore.sv b/src/wally/wallypipelinedcore.sv
+index 50c7e3b..3bb353d 100644
+--- a/src/wally/wallypipelinedcore.sv
++++ b/src/wally/wallypipelinedcore.sv
+@@ -49,6 +49,7 @@ module wallypipelinedcore import cvw::*; #(parameter cvw_t P) (
+   logic [P.XLEN-1:0]             ForwardedSrcCE;                // xqmac8 accumulator operand
+   logic                          XqmacE, XrequantE;             // custom-0 instructions in Execute
+   logic                          MDUDepStallD;                  // MDU result dependency stall (perf counter)
++  logic                          LpSetupE;                      // lp.setup in Execute (hardware loop)
+   logic [P.XLEN-1:0]             SrcAM;
+   logic [2:0]                    Funct3E;
+   logic [31:0]                   InstrD;
+@@ -175,6 +176,7 @@ module wallypipelinedcore import cvw::*; #(parameter cvw_t P) (
+     .ICacheAccess, .ICacheMiss,
+     // Execute
+     .PCLinkE, .PCSrcE, .IEUAdrE, .IEUAdrM, .PCE, .BPWrongE, .BPRedirectD, .BPWrongM,
++    .LpSetupE, .LpCountE(ForwardedSrcAE),
+     // Mem
+     .CommittedF, .EPCM, .TrapVectorM, .RetM, .TrapM, .InvalidateICacheM, .CSRWriteFenceM,
+     .InstrD, .InstrM, .InstrOrigM, .PCM, .PCSpillM, .IClassM, .BPDirWrongM,
+@@ -194,7 +196,7 @@ module wallypipelinedcore import cvw::*; #(parameter cvw_t P) (
+     .InstrD, .STATUS_FS, .ENVCFG_CBE, .IllegalIEUFPUInstrD, .IllegalBaseInstrD,
+     // Execute Stage interface
+     .PCE, .PCLinkE, .FWriteIntE, .FCvtIntE, .IEUAdrE, .IntDivE, .W64E,
+-    .Funct3E, .ForwardedSrcAE, .ForwardedSrcBE, .ForwardedSrcCE, .XqmacE, .XrequantE, .MDUDepStallD, .MDUActiveE, .CMOpM, .IFUPrefetchE, .LSUPrefetchM,
++    .Funct3E, .ForwardedSrcAE, .ForwardedSrcBE, .ForwardedSrcCE, .XqmacE, .XrequantE, .MDUDepStallD, .LpSetupE, .MDUActiveE, .CMOpM, .IFUPrefetchE, .LSUPrefetchM,
+     // Memory stage interface
+     .SquashSCW,  // from LSU
+     .MemRWE,     // read/write control goes to LSU
+-- 
+2.43.0
+

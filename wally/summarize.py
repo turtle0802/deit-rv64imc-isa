@@ -86,5 +86,50 @@ for n in ("dot8_x1", "fc1_x1", "fc1_x2", "fc2_x2", "qkv_x2", "qkt_x1", "av0_x2",
     q, r, i = num(n, "custom0"), num(n, "custom1"), num(n, "instret")
     out.append(f"| {n} | {q:,} | {r:,} | {100 * q / i:.1f}% | {8 * q / i:.2f} |")
 
+
+# ---------------------------------------------------------------- extension study (Block0)
+ext = [("B0", "block0_b0"), ("X2", "block0_x2"), ("X2-opt (software)", "block0_x2opt"),
+       ("X3 (+ld.pi)", "block0_x3"), ("X4 (+ld.pi +lp.setup)", "block0_x4")]
+if all(n in rows for _, n in ext):
+    out.append("\n## 5. Extension study: complete Block0\n")
+    out.append("| Config | Cycles | Instret | CPI | vs B0 | vs X2 | vs previous | Load-use | D$ stall | Divider | ld.pi | lp.setup |")
+    out.append("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
+    prev = None
+    for label, n in ext:
+        cyc, ins = num(n, "cycles"), num(n, "instret")
+        x2 = num("block0_x2", "cycles")
+        vs_prev = f"{prev / cyc:.2f}×" if prev else "–"
+        out.append(f"| {label} | {cyc:,} | {ins:,} | {cyc / ins:.3f} | {num('block0_b0', 'cycles') / cyc:.2f}× | "
+                   f"{x2 / cyc:.2f}× | {vs_prev} | {num(n, 'load_stall'):,} | {num(n, 'dc_stall'):,} | "
+                   f"{num(n, 'div_busy'):,} | {num(n, 'ldpi') or 0:,} | {num(n, 'lpsetup') or 0:,} |")
+        prev = cyc
+
+    # per-operator breakdown from the [phase] lines of each Block0 log
+    import re
+    def phases(n):
+        d = {}
+        for line in open(os.path.join(RES, n + ".log")):
+            m = re.match(r"\[phase\] (\S+) (\d+) (\d+)", line)
+            if m and m.group(1) != "name":
+                d[m.group(1)] = (int(m.group(2)), int(m.group(3)))
+        return d
+    ph = {n: phases(n + "_ph") for _, n in ext}
+    names = list(ph["block0_b0"].keys())
+    if names:
+        out.append("\n## 6. Per-operator cycles (Block0, hardware counters at operator boundaries)\n")
+        out.append("From the `block0_*_ph` builds, which read the counters between operators; their code layout differs "
+                   "from the uninstrumented builds above by less than 1% of cycles.\n")
+        out.append("| Operator | " + " | ".join(l for l, _ in ext) + " | B0 → X4 |")
+        out.append("|---|" + "---:|" * (len(ext) + 1))
+        tot = {n: sum(v[0] for v in ph[n].values()) for _, n in ext}
+        for op in names:
+            cells = []
+            for _, n in ext:
+                c = ph[n].get(op, (0, 0))[0]
+                cells.append(f"{c:,} ({100 * c / tot[n]:.1f}%)")
+            b0c, x4c = ph["block0_b0"][op][0], ph["block0_x4"].get(op, (0, 0))[0]
+            sp = f"{b0c / x4c:.2f}×" if x4c else "–"
+            out.append(f"| {op} | " + " | ".join(cells) + f" | {sp} |")
+
 open(os.path.join(RES, "summary.md"), "w").write("\n".join(out) + "\n")
 print("\n".join(out))

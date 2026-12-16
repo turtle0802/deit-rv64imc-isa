@@ -1,7 +1,7 @@
 # CV-Wally RTL Implementation: Xqmac8 and Xrequant
 
 This document describes the RTL implementation of the project's custom instructions in CV-Wally
-(cvw commit `c78e9d2` + `patches/cvw/*.patch`), how it was verified, and how to reproduce the
+(cvw commit `c78e9d2` + `patches/cvw/0001`–`0002`; `0003` is the course SAED32 synthesis setup, `0004` the extension), how it was verified, and how to reproduce the
 simulation and synthesis results. Measured numbers are in `results/wally/summary.md`.
 
 ## 1. Architectural semantics (unchanged from the Spike implementation)
@@ -22,6 +22,8 @@ Both are RV64-only and illegal unless enabled by the configuration (see §3).
 | `rv64imc_nn` | `syn_sram_rv64imc_nn` | **B0**: stock Wally core, RV64IMC + Zicsr/Zicntr/Zihpm, 16 KB 4-way I$ and D$, gshare |
 | `rv64imc_nn_x1` | `syn_sram_rv64imc_nn_x1` | **X1**: B0 + Xqmac8 |
 | `rv64imc_nn_x2` | `syn_sram_rv64imc_nn_x2` | **X2**: B0 + Xqmac8 + Xrequant |
+| `rv64imc_nn_x3` | `syn_sram_rv64imc_nn_x3` | **X3**: X2 + `ld.pi` (extension, see `docs/EXTENSION.md`) |
+| `rv64imc_nn_x4` | `syn_sram_rv64imc_nn_x4` | **X4**: X3 + `lp.setup` (extension) |
 
 Two new configuration parameters, `XQMAC_SUPPORTED` and `XREQUANT_SUPPORTED` (default 0 in every base
 config), gate all new logic with `generate` blocks, so the B0 configuration synthesizes to exactly the
@@ -113,6 +115,10 @@ make synth DESIGN=wallypipelinedcore CONFIG=syn_sram_rv64imc_nn    TECH=saed32ps
 make synth DESIGN=wallypipelinedcore CONFIG=syn_sram_rv64imc_nn_x1 TECH=saed32psyn FREQ=1000 USESRAM=1 MAXOPT=1 SAIFPOWER=0
 make synth DESIGN=wallypipelinedcore CONFIG=syn_sram_rv64imc_nn_x2 TECH=saed32psyn FREQ=1000 USESRAM=1 MAXOPT=1 SAIFPOWER=0
 ```
+
+Note: on NTHUCAD, Design Compiler 2026.03-SP2 crashed (internal error) during timing optimization with
+`TECH=saed32psyn FREQ=1000`, where the core misses timing by ~1.1 ns. Use `TECH=saed32 FREQ=400` for every
+configuration (B0, X1–X4) and derive Fmax from the reported slack.
 
 Record from each `synthDC/runs/*/reports`: total cell area, macro (SRAM) area, logic area
 (total − macro), worst negative slack / critical path, and the hierarchy area of `mdu` and `ieu`.

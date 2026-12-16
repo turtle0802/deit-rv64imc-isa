@@ -1,0 +1,45 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+Config=rv64imc_nn test=wally_block0_b0 elfs=1 sim=verilator gui=False args='' params='' define=''
+Running Verilator on rv64imc_nn wally_block0_b0
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+Running 1 test 
+[phase] name cycles instret xqmac8 load_stall dc_stall mdu_stall div_busy
+[phase] ln1 2273491 1447428 0 37824 17403 57265 643008
+[phase] qkv 181013624 155004603 0 113472 3654023 21900096 0
+[phase] qkt_softmax 75612030 58786772 0 232854 2543138 7789893 5755605
+[phase] vt_pad 254725 232205 0 0 21997 0 0
+[phase] av 61487555 53674110 0 0 59214 7602624 0
+[phase] concat 45565 28618 0 0 16435 0 0
+[phase] proj 60348586 51669368 0 37824 1220416 7300032 0
+[phase] residual1 1312310 1077901 0 57112 22147 75648 0
+[phase] ln2 2268326 1446715 0 37824 18412 56768 643008
+[phase] fc1 241368013 206738832 0 151296 4870824 29200128 0
+[phase] gelu 1102007 907826 0 151296 42841 0 0
+[phase] fc2 238103372 204175605 0 37824 4632560 29086656 0
+[phase] residual2 1351191 1077203 0 57486 22384 75647 0
+[perf] block0_b0
+  cycles      866875400
+  instret     736578118
+  CPI x1000   1176
+  load_stall  914914
+  store_stall 232925
+  branch      105315741
+  bp_wrong    838852
+  dc_access   207502540
+  dc_miss     1695339
+  dc_stall    17149046
+  ic_miss     85
+  ic_stall    939
+  div_busy    7056411
+  custom0     0
+  custom1     0
+  mdu_stall   103145105
+  ldpi        0
+  lpsetup     0
+  exit        0
+/home/claude/repo/deit-rv64imc-isa/build/wally/block0_b0.elf succeeded.  Brilliant!!!
+SUCCESS! All tests ran without failures.
+- /home/claude/cvw/testbench/testbench.sv:380: Verilog $finish
+- S i m u l a t i o n   R e p o r t: Verilator 5.053 devel
+- Verilator: $finish at 9ms; walltime 1403.041 s; speed 6.179 us/s
+- Verilator: cpu 1394.905 s on 1 threads; allocated 132 MB

@@ -15,8 +15,10 @@ performance counters. RTL changes live in `../patches/cvw/`; design notes in `..
 | `baseline_b0.sh` | First B0/B1 baseline run on stock Wally (kept for the record; superseded by `bench_all.sh`) |
 | `dot8_perf.c` | Microbenchmark: INT8 dot product, scalar (B0) or `-DUSE_XQMAC` (X1) |
 | `tests/xcustom_test.c` | Directed, hazard and randomized tests of xqmac8/xrequant against the Spike semantics |
+| `tests/xext_test.c` | Extension tests: `ld.pi` forwarding/hazards, `lp.setup` counts, alignment, back-to-back loops |
 
-Configurations: `rv64imc_nn` (B0), `rv64imc_nn_x1` (+Xqmac8), `rv64imc_nn_x2` (+Xqmac8 +Xrequant).
+Configurations: `rv64imc_nn` (B0), `_x1` (+Xqmac8), `_x2` (+Xrequant), `_x3` (+`ld.pi`), `_x4` (+`lp.setup`).
+`perf.h` also prints through Spike's console when built with `-DSPIKE_CONSOLE`.
 
 ```bash
 source wally/env.sh

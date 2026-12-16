@@ -1,0 +1,31 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+Config=rv64imc_nn_x4 test=wally_v_block0_x4 elfs=1 sim=verilator gui=False args='' params='' define=''
+Running Verilator on rv64imc_nn_x4 wally_v_block0_x4
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+Running 1 test 
+[perf] v_block0_x4
+  cycles      83354857
+  instret     57037669
+  CPI x1000   1461
+  load_stall  648920
+  store_stall 1
+  branch      2244199
+  bp_wrong    85343
+  dc_access   28560730
+  dc_miss     1697236
+  dc_stall    17169596
+  ic_miss     36
+  ic_stall    408
+  div_busy    7041621
+  custom0     12770328
+  custom1     529536
+  mdu_stall   985089
+  ldpi        25465008
+  lpsetup     494667
+  exit        0
+/home/claude/repo/deit-rv64imc-isa/build/wally/v_block0_x4.elf succeeded.  Brilliant!!!
+SUCCESS! All tests ran without failures.
+- /home/claude/cvw/testbench/testbench.sv:380: Verilog $finish
+- S i m u l a t i o n   R e p o r t: Verilator 5.053 devel
+- Verilator: $finish at 834us; walltime 138.145 s; speed 6.034 us/s
+- Verilator: cpu 136.751 s on 1 threads; allocated 132 MB
