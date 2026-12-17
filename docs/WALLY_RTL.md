@@ -24,6 +24,7 @@ Both are RV64-only and illegal unless enabled by the configuration (see §3).
 | `rv64imc_nn_x2` | `syn_sram_rv64imc_nn_x2` | **X2**: B0 + Xqmac8 + Xrequant |
 | `rv64imc_nn_x3` | `syn_sram_rv64imc_nn_x3` | **X3**: X2 + `ld.pi` (extension, see `docs/EXTENSION.md`) |
 | `rv64imc_nn_x4` | `syn_sram_rv64imc_nn_x4` | **X4**: X3 + `lp.setup` (extension) |
+| `*_lat4`, `*_lat8` | – | Same cores with `RAM_LATENCY` 4 / 8 (memory-latency study, `patches/cvw/0005`) |
 
 Two new configuration parameters, `XQMAC_SUPPORTED` and `XREQUANT_SUPPORTED` (default 0 in every base
 config), gate all new logic with `generate` blocks, so the B0 configuration synthesizes to exactly the
@@ -127,6 +128,9 @@ Record from each `synthDC/runs/*/reports`: total cell area, macro (SRAM) area, l
 
 - `RAM_LATENCY = 0` (inherited from `rv64gc`): D$ misses cost about one burst. Memory-stall fractions are
   therefore lower bounds.
+- Data placement matters: `baremetal/link.ld` puts `.rodata` and `.bss` at fixed 64 KiB-aligned addresses so that
+  code-size differences between configurations do not move the model data and change D$ conflict misses
+  (before this, the same X2 binary layout varied by ±1.7% in cycles).
 - Loop alignment matters: a 4-byte instruction that straddles a 64-byte I$ line costs one extra fetch cycle.
   The dot8 microbenchmark is built with `-falign-loops=8` for both B0 and X1; kernel benchmarks use the same
   flags as the Spike builds (no alignment) so that instruction counts match Spike exactly.

@@ -1,12 +1,12 @@
 warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
-Config=rv64imc_nn_x4 test=wally_v_xext elfs=1 sim=verilator gui=False args='' params='' define=''
-Running Verilator on rv64imc_nn_x4 wally_v_xext
+Config=rv64imc_nn_x4 test=wally_xext_test elfs=1 sim=verilator gui=False args='' params='' define=''
+Running Verilator on rv64imc_nn_x4 wally_xext_test
 warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
 Running 1 test 
-[xext_test] checksum 771696550498063435
+[xext_test] checksum 5700937065069813003
 [xext_test] first failing group 0
 [perf] xext_test
-  cycles      49929
+  cycles      49939
   instret     39464
   CPI x1000   1265
   load_stall  1
@@ -14,8 +14,8 @@ Running 1 test
   branch      5083
   bp_wrong    260
   dc_access   11115
-  dc_miss     21
-  dc_stall    210
+  dc_miss     22
+  dc_stall    220
   ic_miss     31
   ic_stall    301
   div_busy    0
@@ -24,9 +24,9 @@ Running 1 test
   mdu_stall   4520
   ldpi        1137
   lpsetup     47
-/home/claude/repo/deit-rv64imc-isa/build/wally/v_xext.elf succeeded.  Brilliant!!!
+/home/claude/repo/deit-rv64imc-isa/build/wally/xext_test.elf succeeded.  Brilliant!!!
 SUCCESS! All tests ran without failures.
 - /home/claude/cvw/testbench/testbench.sv:380: Verilog $finish
 - S i m u l a t i o n   R e p o r t: Verilator 5.053 devel
-- Verilator: $finish at 569ns; walltime 0.207 s; speed 2.754 us/s
+- Verilator: $finish at 570ns; walltime 0.222 s; speed 2.571 us/s
 - Verilator: cpu 0.096 s on 1 threads; allocated 132 MB

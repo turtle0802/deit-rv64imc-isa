@@ -1,48 +1,31 @@
 warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
-Config=rv64imc_nn test=wally_fc2_b0 elfs=1 sim=verilator gui=False args='' params='' define=''
-Running Verilator on rv64imc_nn wally_fc2_b0
-make: Entering directory '/home/claude/cvw/sim/verilator'
-mkdir -p /home/claude/cvw/sim/verilator/wkdir/rv64imc_nn_testbench
-verilator \
---Mdir /home/claude/cvw/sim/verilator/wkdir/rv64imc_nn_testbench -o Vtestbench \
---binary -j 2 \
---assert --no-trace-top --stats --MAKEFLAGS OPT_FAST=-O2 --MAKEFLAGS OPT_SLOW=-O1 --MAKEFLAGS OPT_GLOBAL=-O2 \
---top-module testbench  --relative-includes \
-"-I/home/claude/cvw/config/shared" "-I/home/claude/cvw/config/rv64imc_nn" "-I/home/claude/cvw/config/deriv/rv64imc_nn" \
-/home/claude/cvw/sim/verilator/wrapper.c \
- \
- \
-/home/claude/cvw/src/cvw.sv /home/claude/cvw/testbench/testbench.sv /home/claude/cvw/testbench/common/*.sv /home/claude/cvw/src/*/*.sv /home/claude/cvw/src/*/*/*.sv
-make[1]: Entering directory '/home/claude/cvw/sim/verilator/wkdir/rv64imc_nn_testbench'
-make[1]: Nothing to be done for 'default'.
-make[1]: Leaving directory '/home/claude/cvw/sim/verilator/wkdir/rv64imc_nn_testbench'
-- V e r i l a t i o n   R e p o r t: Verilator 5.053 devel rev v5.052-506-g60f166e1e
-- Verilator: Built from 0.000 MB sources in 0 modules, into 0.000 MB in 0 C++ files needing 0.000 MB
-- Verilator: Walltime 0.013 s (elab=0.000, cvt=0.000, bld=0.012); cpu 0.002 s on 2 threads; allocated 8.820 MB
-make: Leaving directory '/home/claude/cvw/sim/verilator'
+Config=rv64imc_nn test=wally_fc2_baremetal_bench elfs=1 sim=verilator gui=False args='' params='' define=''
+Running Verilator on rv64imc_nn wally_fc2_baremetal_bench
 warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
 Running 1 test 
-[perf] fc2_b0
-  cycles      237955427
-  instret     204100130
+[perf] fc2_baremetal_bench
+  cycles      237957561
+  instret     204100134
   CPI x1000   1165
   load_stall  37824
   store_stall 0
   branch      29181525
   bp_wrong    57133
-  dc_access   58173330
-  dc_miss     461646
-  dc_stall    4616505
-  ic_miss     2
-  ic_stall    20
+  dc_access   58173332
+  dc_miss     461857
+  dc_stall    4618615
+  ic_miss     4
+  ic_stall    47
   div_busy    0
   custom0     0
   custom1     0
   mdu_stall   29086656
+  ldpi        0
+  lpsetup     0
   exit        0
-/home/claude/repo/deit-rv64imc-isa/build/wally/fc2_b0.elf succeeded.  Brilliant!!!
+/home/claude/repo/deit-rv64imc-isa/build/wally/fc2_baremetal_bench.elf succeeded.  Brilliant!!!
 SUCCESS! All tests ran without failures.
 - /home/claude/cvw/testbench/testbench.sv:380: Verilog $finish
 - S i m u l a t i o n   R e p o r t: Verilator 5.053 devel
-- Verilator: $finish at 2ms; walltime 399.940 s; speed 5.950 us/s
-- Verilator: cpu 397.839 s on 1 threads; allocated 132 MB
+- Verilator: $finish at 2ms; walltime 386.835 s; speed 6.152 us/s
+- Verilator: cpu 384.078 s on 1 threads; allocated 132 MB

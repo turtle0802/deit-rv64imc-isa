@@ -1,6 +1,6 @@
 warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
-Config=rv64imc_nn_x4 test=wally_v_xcustom_x4 elfs=1 sim=verilator gui=False args='' params='' define=''
-Running Verilator on rv64imc_nn_x4 wally_v_xcustom_x4
+Config=rv64imc_nn_x4 test=wally_xcustom_test elfs=1 sim=verilator gui=False args='' params='' define=''
+Running Verilator on rv64imc_nn_x4 wally_xcustom_test
 make: Entering directory '/home/claude/cvw/sim/verilator'
 mkdir -p /home/claude/cvw/sim/verilator/wkdir/rv64imc_nn_x4_testbench
 verilator \
@@ -37,14 +37,14 @@ rm Vtestbench__ALL.verilator_deplist.tmp
 make[1]: Leaving directory '/home/claude/cvw/sim/verilator/wkdir/rv64imc_nn_x4_testbench'
 - V e r i l a t i o n   R e p o r t: Verilator 5.053 devel rev v5.052-506-g60f166e1e
 - Verilator: Built from 157.900 MB sources in 251 modules, into 4.055 MB in 11 C++ files needing 0.002 MB
-- Verilator: Walltime 13.447 s (elab=10.535, cvt=1.548, bld=1.006); cpu 12.436 s on 2 threads; allocated 84.637 MB
+- Verilator: Walltime 11.445 s (elab=8.081, cvt=0.853, bld=2.160); cpu 9.247 s on 2 threads; allocated 84.566 MB
 make: Leaving directory '/home/claude/cvw/sim/verilator'
 warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
 Running 1 test 
 [xcustom_test] checksum 6845823584042036807
 [xcustom_test] first failing group 0
 [perf] xcustom_test
-  cycles      649004
+  cycles      648994
   instret     622544
   CPI x1000   1042
   load_stall  114
@@ -52,8 +52,8 @@ Running 1 test
   branch      64649
   bp_wrong    2917
   dc_access   214
-  dc_miss     11
-  dc_stall    120
+  dc_miss     10
+  dc_stall    110
   ic_miss     29
   ic_stall    291
   div_busy    0
@@ -62,9 +62,9 @@ Running 1 test
   mdu_stall   12021
   ldpi        0
   lpsetup     0
-/home/claude/repo/deit-rv64imc-isa/build/wally/v_xcustom_x4.elf succeeded.  Brilliant!!!
+/home/claude/repo/deit-rv64imc-isa/build/wally/xcustom_test.elf succeeded.  Brilliant!!!
 SUCCESS! All tests ran without failures.
 - /home/claude/cvw/testbench/testbench.sv:380: Verilog $finish
 - S i m u l a t i o n   R e p o r t: Verilator 5.053 devel
-- Verilator: $finish at 7us; walltime 1.227 s; speed 5.348 us/s
-- Verilator: cpu 1.068 s on 1 threads; allocated 132 MB
+- Verilator: $finish at 7us; walltime 1.154 s; speed 5.689 us/s
+- Verilator: cpu 1.041 s on 1 threads; allocated 132 MB

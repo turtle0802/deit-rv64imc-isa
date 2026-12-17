@@ -63,6 +63,12 @@ BENCH=(
   "block0_x3|$X3|src/block0_bench.c|$G/block0_data.c|-DUSE_X2=1 -DDOT_EXT=3 -DVERIFY=0"
   "block0_x4|$X4|src/block0_bench.c|$G/block0_data.c|-DUSE_X2=1 -DDOT_EXT=4 -DVERIFY=0"
   # same with counters read at every operator boundary (per-operator breakdown; code layout differs by <1%)
+  # memory-latency sensitivity (RAM_LATENCY = 4 / 8 cycles per AHB beat)
+  "block0_x2_lat4|rv64imc_nn_x2_lat4|src/block0_bench.c|$G/block0_data.c|-DUSE_X2=1 -DVERIFY=0"
+  "block0_x4_lat4|rv64imc_nn_x4_lat4|src/block0_bench.c|$G/block0_data.c|-DUSE_X2=1 -DDOT_EXT=4 -DVERIFY=0"
+  "block0_x2_lat8|rv64imc_nn_x2_lat8|src/block0_bench.c|$G/block0_data.c|-DUSE_X2=1 -DVERIFY=0"
+  "block0_x4_lat8|rv64imc_nn_x4_lat8|src/block0_bench.c|$G/block0_data.c|-DUSE_X2=1 -DDOT_EXT=4 -DVERIFY=0"
+  "block0_b0_lat8|rv64imc_nn_lat8|src/block0_bench.c|$G/block0_data.c|-DUSE_X2=0 -DVERIFY=0"
   "block0_b0_ph|$B0|src/block0_bench.c|$G/block0_data.c|-DUSE_X2=0 -DVERIFY=0 $PH"
   "block0_x2_ph|$X2|src/block0_bench.c|$G/block0_data.c|-DUSE_X2=1 -DVERIFY=0 $PH"
   "block0_x2opt_ph|$X2|src/block0_bench.c|$G/block0_data.c|-DUSE_X2=1 -DDOT_EXT=20 -DVERIFY=0 $PH"
@@ -78,7 +84,7 @@ esac
 
 RES=results/wally
 mkdir -p "$RES"
-CSV=$RES/$SET.csv
+CSV=${CSV:-$RES/$SET.csv}
 FIELDS="cycles instret load_stall store_stall branch bp_wrong dc_access dc_miss dc_stall ic_miss ic_stall div_busy custom0 custom1 mdu_stall ldpi lpsetup exit"
 [ -f "$CSV" ] || echo "name,config,status,${FIELDS// /,}" > "$CSV"
 

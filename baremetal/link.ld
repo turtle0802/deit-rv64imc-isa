@@ -10,7 +10,13 @@ SECTIONS
         *(.text*)
     }
 
-    . = ALIGN(16);
+    /*
+     * Data starts at a fixed 64 KiB boundary so that its addresses (and therefore the
+     * D$ set mapping and conflict misses) do not move when the code size changes between
+     * configurations (B0 / X2 / X2-opt / X3 / X4). The code must stay below 64 KiB.
+     */
+    ASSERT(. <= 0x80010000, "code larger than 64 KiB: data would no longer start at a fixed address")
+    . = 0x80010000;
 
     .rodata :
     {
@@ -25,7 +31,8 @@ SECTIONS
         *(.sdata*)
     }
 
-    . = ALIGN(16);
+    /* .bss also starts at a fixed (64 KiB-aligned) address independent of .rodata/.data size jitter */
+    . = ALIGN(0x10000);
 
     .bss :
     {

@@ -1,6 +1,6 @@
 warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
-Config=rv64imc_nn_x1 test=wally_v_fc1_x1 elfs=1 sim=verilator gui=False args='' params='' define=''
-Running Verilator on rv64imc_nn_x1 wally_v_fc1_x1
+Config=rv64imc_nn_x1 test=wally_fc1_xqmac8_verify elfs=1 sim=verilator gui=False args='' params='' define=''
+Running Verilator on rv64imc_nn_x1 wally_fc1_xqmac8_verify
 make: Entering directory '/home/claude/cvw/sim/verilator'
 mkdir -p /home/claude/cvw/sim/verilator/wkdir/rv64imc_nn_x1_testbench
 verilator \
@@ -36,32 +36,34 @@ g++    wrapper.o verilated.o verilated_dpi.o verilated_timing.o verilated_thread
 rm Vtestbench__ALL.verilator_deplist.tmp
 make[1]: Leaving directory '/home/claude/cvw/sim/verilator/wkdir/rv64imc_nn_x1_testbench'
 - V e r i l a t i o n   R e p o r t: Verilator 5.053 devel rev v5.052-506-g60f166e1e
-- Verilator: Built from 156.454 MB sources in 250 modules, into 4.017 MB in 11 C++ files needing 0.002 MB
-- Verilator: Walltime 28.422 s (elab=9.855, cvt=1.127, bld=17.166); cpu 11.127 s on 2 threads; allocated 84.230 MB
+- Verilator: Built from 157.898 MB sources in 251 modules, into 4.030 MB in 11 C++ files needing 0.002 MB
+- Verilator: Walltime 20.760 s (elab=8.061, cvt=1.081, bld=11.341); cpu 9.363 s on 2 threads; allocated 84.496 MB
 make: Leaving directory '/home/claude/cvw/sim/verilator'
 warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
 Running 1 test 
-[perf] v_fc1_x1
-  cycles      35372982
-  instret     26026522
+[perf] fc1_xqmac8_verify
+  cycles      35373027
+  instret     26026526
   CPI x1000   1359
   load_stall  3782400
   store_stall 0
   branch      4431302
   bp_wrong    204398
-  dc_access   7867417
-  dc_miss     494516
-  dc_stall    4945205
+  dc_access   7867419
+  dc_miss     494519
+  dc_stall    4945244
   ic_miss     4
   ic_stall    40
   div_busy    0
   custom0     3631104
   custom1     0
   mdu_stall   151296
+  ldpi        0
+  lpsetup     0
   exit        0
-/home/claude/repo/deit-rv64imc-isa/build/wally/v_fc1_x1.elf succeeded.  Brilliant!!!
+/home/claude/repo/deit-rv64imc-isa/build/wally/fc1_xqmac8_verify.elf succeeded.  Brilliant!!!
 SUCCESS! All tests ran without failures.
 - /home/claude/cvw/testbench/testbench.sv:380: Verilog $finish
 - S i m u l a t i o n   R e p o r t: Verilator 5.053 devel
-- Verilator: $finish at 354us; walltime 61.311 s; speed 5.771 us/s
-- Verilator: cpu 60.552 s on 1 threads; allocated 132 MB
+- Verilator: $finish at 354us; walltime 54.838 s; speed 6.452 us/s
+- Verilator: cpu 53.955 s on 1 threads; allocated 132 MB

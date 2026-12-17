@@ -1,29 +1,31 @@
 warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
-Config=rv64imc_nn_x1 test=wally_v_fc2_x1 elfs=1 sim=verilator gui=False args='' params='' define=''
-Running Verilator on rv64imc_nn_x1 wally_v_fc2_x1
+Config=rv64imc_nn_x1 test=wally_fc2_xqmac8_verify elfs=1 sim=verilator gui=False args='' params='' define=''
+Running Verilator on rv64imc_nn_x1 wally_fc2_xqmac8_verify
 warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
 Running 1 test 
-[perf] v_fc2_x1
-  cycles      31346373
-  instret     22848912
+[perf] fc2_xqmac8_verify
+  cycles      31348049
+  instret     22848916
   CPI x1000   1371
   load_stall  3668928
   store_stall 0
   branch      3839445
   bp_wrong    57182
-  dc_access   7413529
-  dc_miss     464732
-  dc_stall    4647365
+  dc_access   7413531
+  dc_miss     464898
+  dc_stall    4649034
   ic_miss     4
-  ic_stall    48
+  ic_stall    40
   div_busy    0
   custom0     3631104
   custom1     0
   mdu_stall   37824
+  ldpi        0
+  lpsetup     0
   exit        0
-/home/claude/repo/deit-rv64imc-isa/build/wally/v_fc2_x1.elf succeeded.  Brilliant!!!
+/home/claude/repo/deit-rv64imc-isa/build/wally/fc2_xqmac8_verify.elf succeeded.  Brilliant!!!
 SUCCESS! All tests ran without failures.
 - /home/claude/cvw/testbench/testbench.sv:380: Verilog $finish
 - S i m u l a t i o n   R e p o r t: Verilator 5.053 devel
-- Verilator: $finish at 314us; walltime 54.867 s; speed 5.714 us/s
-- Verilator: cpu 54.229 s on 1 threads; allocated 132 MB
+- Verilator: $finish at 314us; walltime 48.508 s; speed 6.464 us/s
+- Verilator: cpu 47.852 s on 1 threads; allocated 132 MB

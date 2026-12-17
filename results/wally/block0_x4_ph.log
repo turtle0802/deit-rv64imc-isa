@@ -1,35 +1,35 @@
 warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
-Config=rv64imc_nn_x4 test=wally_block0_x4 elfs=1 sim=verilator gui=False args='' params='' define=''
-Running Verilator on rv64imc_nn_x4 wally_block0_x4
+Config=rv64imc_nn_x4 test=wally_block0_bench elfs=1 sim=verilator gui=False args='' params='' define=''
+Running Verilator on rv64imc_nn_x4 wally_block0_bench
 warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
 Running 1 test 
 [phase] name cycles instret xqmac8 load_stall dc_stall mdu_stall div_busy
-[phase] ln1 2273491 1447428 0 37824 17423 57265 643008
-[phase] qkv 13640844 9874093 2723328 0 3652757 113472 0
-[phase] qkt_softmax 18921149 9769733 931416 232854 2556788 454991 5755605
-[phase] vt_pad 255108 232585 0 0 22003 0 0
-[phase] av 3511864 3331559 945600 37824 63765 75648 0
-[phase] concat 45594 28620 0 0 16506 0 0
-[phase] proj 4621006 3330737 907776 0 1218805 37824 0
-[phase] residual1 854437 718712 0 75649 22176 0 0
-[phase] ln2 2267944 1446715 0 37824 18424 56768 643008
-[phase] fc1 18187854 13164781 3631104 0 4871276 151296 0
-[phase] gelu 1102049 907828 0 151296 42887 0 0
-[phase] fc2 16093951 11424875 3631104 0 4630752 37824 0
-[phase] residual2 816839 718713 0 75648 22403 0 0
-[perf] block0_x4
-  cycles      82925894
+[phase] ln1 2273292 1447428 0 37824 17224 57265 643008
+[phase] qkv 13643046 9874093 2723328 0 3654962 113472 0
+[phase] qkt_softmax 18923602 9769733 931416 232854 2559241 454991 5755605
+[phase] vt_pad 255339 232585 0 0 22234 0 0
+[phase] av 3511558 3331559 945600 37824 63457 75648 0
+[phase] concat 45582 28620 0 0 16486 0 0
+[phase] proj 4620946 3330737 907776 0 1218747 37824 0
+[phase] residual1 854804 718712 0 75648 22554 0 0
+[phase] ln2 2267226 1446715 0 37824 17696 56768 643008
+[phase] fc1 18187685 13164781 3631104 0 4871114 151296 0
+[phase] gelu 1102060 907828 0 151296 42898 0 0
+[phase] fc2 16096945 11424875 3631104 0 4633746 37824 0
+[phase] residual2 816848 718713 0 75648 22432 0 0
+[perf] block0_bench
+  cycles      82932706
   instret     56707088
   CPI x1000   1462
-  load_stall  649011
+  load_stall  649010
   store_stall 69
   branch      2169658
   bp_wrong    87817
   dc_access   28486820
-  dc_miss     1696219
-  dc_stall    17163227
+  dc_miss     1696968
+  dc_stall    17170042
   ic_miss     79
-  ic_stall    866
+  ic_stall    856
   div_busy    7055833
   custom0     12770328
   custom1     529536
@@ -37,9 +37,9 @@ Running 1 test
   ldpi        25465008
   lpsetup     494667
   exit        0
-/home/claude/repo/deit-rv64imc-isa/build/wally/block0_x4.elf succeeded.  Brilliant!!!
+/home/claude/repo/deit-rv64imc-isa/build/wally/block0_bench.elf succeeded.  Brilliant!!!
 SUCCESS! All tests ran without failures.
 - /home/claude/cvw/testbench/testbench.sv:380: Verilog $finish
 - S i m u l a t i o n   R e p o r t: Verilator 5.053 devel
-- Verilator: $finish at 829us; walltime 136.553 s; speed 6.073 us/s
-- Verilator: cpu 135.397 s on 1 threads; allocated 132 MB
+- Verilator: $finish at 829us; walltime 132.614 s; speed 6.254 us/s
+- Verilator: cpu 131.548 s on 1 threads; allocated 132 MB

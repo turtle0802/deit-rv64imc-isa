@@ -1,0 +1,23 @@
+Wally's RAM model delays every 8-byte bus beat by \texttt{RAM\_LATENCY} cycles. With 0, 4 and 8, a D-cache miss (one 64-byte line) costs 10, 42 and 75 cycles; the number of misses is the same in all configurations (1.46\,M). Table~\ref{tab:lat} and Fig.~\ref{fig:lat} show that the absolute D-cache stall time grows from 14.7\,M to 109\,M cycles and is independent of the ISA, so it caps the benefit of every extension: at a 75-cycle penalty D-cache stalls are 46\% of X2 and 62\% of X4 cycles, X2$\rightarrow$X4 falls from 1.78$\times$ to 1.36$\times$, and B0$\rightarrow$X4 from 10.80$\times$ to 5.52$\times$. B0 is barely affected (+11\%) because its few misses are spread over many more instructions.
+
+\begin{table}[t]
+\caption{Block0 cycles (M) vs.\ memory latency}\label{tab:lat}
+\centering\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{lrrrrr}
+\toprule
+Miss penalty & B0 & X2 & X4 & X2$\rightarrow$X4 & B0$\rightarrow$X4 \\
+\midrule
+10 cycles (lat.\ 0) & 871.5 & 143.6 & 80.7 & 1.78$\times$ & 10.80$\times$ \\
+42 cycles (lat.\ 4) & -- & 190.7 & 127.8 & 1.49$\times$ & -- \\
+75 cycles (lat.\ 8) & 965.7 & 237.8 & 175.0 & 1.36$\times$ & 5.52$\times$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/mem_latency.pdf}
+\caption{Block0 cycles and D-cache stall cycles vs.\ memory latency. The stall component is the same for X2 and X4.}
+\label{fig:lat}
+\end{figure}

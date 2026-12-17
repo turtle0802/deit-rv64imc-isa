@@ -5,7 +5,7 @@ Extension items from the project description: **Post-Increment Load/Store (★�
 
 ## 1. Motivation: what X2 left behind
 
-On CV-Wally, complete Block0 X2 takes 146.0 M cycles, of which 105.8 M (72%) are issued
+On CV-Wally, complete Block0 X2 takes 143.6 M cycles, of which 105.8 M (74%) are issued
 instructions; `xqmac8` is only 12% of them (results/wally/summary.md §3–4). The GEMM inner loop
 compiled from the X2 kernel is
 
@@ -102,24 +102,35 @@ Code size (`.text`) grows from 2,164 B (X2) to 2,304 B (X4) because of the hand-
 
 ### 6.2 RTL (CV-Wally, complete Block0, `results/wally/summary.md` §5)
 
+Data are linked at fixed 64 KiB-aligned addresses (`baremetal/link.ld`), so all configurations have the
+same D$ set mapping and the same number of misses (1.46 M); the steps below measure only the code change.
+
 | Config | Cycles | Instret | CPI | Step speedup | vs X2 | vs B0 |
 |---|---:|---:|---:|---:|---:|---:|
-| B0 | 873,950,287 | 743,780,540 | 1.175 | – | – | 1.00× |
-| X2 | 146,011,681 | 105,757,542 | 1.381 | 5.99× | 1.00× | 5.99× |
-| X2-opt (software) | 104,152,555 | 75,301,524 | 1.383 | 1.40× | 1.40× | 8.39× |
-| X3 (+`ld.pi`) | 86,925,780 | 62,376,945 | 1.394 | **1.20×** | 1.68× | 10.05× |
-| X4 (+`lp.setup`) | 80,690,005 | 56,810,719 | 1.420 | **1.08×** | 1.81× | **10.83×** |
+| B0 | 871,528,426 | 743,780,544 | 1.172 | – | – | 1.00× |
+| X2 | 143,583,590 | 105,757,546 | 1.358 | 6.07× | 1.00× | 6.07× |
+| X2-opt (software) | 101,717,809 | 75,301,524 | 1.351 | 1.41× | 1.41× | 8.57× |
+| X3 (+`ld.pi`) | 86,918,280 | 62,376,945 | 1.393 | **1.17×** | 1.65× | 10.03× |
+| X4 (+`lp.setup`) | 80,682,499 | 56,810,719 | 1.420 | **1.08×** | 1.78× | **10.80×** |
 
-- **`ld.pi`**: −12.9 M instructions (−17%) for the same work; Block0 1.20× faster than X2-opt.
+- **`ld.pi`**: −12.9 M instructions (−17%) for the same work; Block0 1.17× faster than X2-opt.
 - **`lp.setup`**: −5.6 M instructions; the loop branch disappears (branches 8.53 M → 2.17 M) and so do its
-  mispredictions (468 k → 85 k). Block0 1.08× faster than X3.
-- The software step alone (X2 → X2-opt, 1.40×) is larger than either instruction; it removes the
+  mispredictions (466 k → 85 k). Block0 1.08× faster than X3.
+- The software step alone (X2 → X2-opt, 1.41×) is larger than either instruction; it removes the
   load-use stall in front of every `xqmac8` (13.7 M → 0.8 M stall cycles) and the `sext.w`.
-- X3's D$ stall cycles are 14.7 M instead of 17.2 M because the data layout of this build shifts some
-  conflict misses (1.70 M → 1.46 M misses); this accounts for about 2.4 M of the 17.2 M cycles saved by X3.
 
 Per-operator speedups B0 → X4 (instrumented builds, §6 of the summary): QKV 13.3×, FC1 13.3×, FC2 14.8×,
 Proj 13.1×, AV 17.5×, QKᵀ+softmax only 4.0×.
+
+### 6.2.1 Memory-latency sensitivity
+
+Wally's RAM model delays each 8-byte bus beat by `RAM_LATENCY` cycles (configs `*_lat4`, `*_lat8`).
+
+| Miss penalty | B0 | X2 | X4 | X2→X4 | B0→X4 | D$ share of X4 |
+|---|---:|---:|---:|---:|---:|---:|
+| 10 cycles (lat 0) | 871.5 M | 143.6 M | 80.7 M | 1.78× | 10.80× | 18% |
+| 42 cycles (lat 4) | – | 190.7 M | 127.8 M | 1.49× | – | 48% |
+| 75 cycles (lat 8) | 965.7 M | 237.8 M | 175.0 M | 1.36× | 5.52× | 62% |
 
 ### 6.3 The next bottleneck (Block0 X4, 80.7 M cycles)
 
@@ -128,7 +139,7 @@ Proj 13.1×, AV 17.5×, QKᵀ+softmax only 4.0×.
 | Issued instructions | 56.8 M | 70.4% |
 | — of which `ld.pi` (operand loads) | 25.5 M | 31.6% |
 | — of which `xqmac8` | 12.8 M | 15.8% |
-| D$ miss stalls (RAM_LATENCY = 0, so a lower bound) | 14.7 M | 18.3% |
+| D$ miss stalls (RAM_LATENCY = 0, so a lower bound; 62% at a 75-cycle miss) | 14.7 M | 18.2% |
 | Divider busy (softmax, LayerNorm) | 7.0 M | 8.7% |
 | Load-use + MDU stalls | 1.6 M | 2.0% |
 

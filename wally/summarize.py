@@ -7,7 +7,10 @@ import csv
 import os
 
 RES = "results/wally"
-rows = {r["name"]: r for r in csv.DictReader(open(os.path.join(RES, "bench.csv")))}
+rows = {}
+for _f in ("bench.csv", "bench_b.csv"):          # bench_b.csv: second parallel batch, if present
+    if os.path.exists(os.path.join(RES, _f)):
+        rows.update({r["name"]: r for r in csv.DictReader(open(os.path.join(RES, _f)))})
 
 
 def num(name, field):

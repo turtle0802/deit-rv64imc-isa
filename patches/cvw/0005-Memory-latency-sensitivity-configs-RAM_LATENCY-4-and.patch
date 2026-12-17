@@ -1,0 +1,36 @@
+From 5e779c853b92b3ee59e73a2f52589124ce61b766 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 17 Dec 2026 04:30:20 +0800
+Subject: [PATCH 5/5] Memory-latency sensitivity configs (RAM_LATENCY 4 and 8)
+
+---
+ config/derivlist.txt | 16 ++++++++++++++++
+ 1 file changed, 16 insertions(+)
+
+diff --git a/config/derivlist.txt b/config/derivlist.txt
+index 2049282..6d824a9 100644
+--- a/config/derivlist.txt
++++ b/config/derivlist.txt
+@@ -1752,3 +1752,19 @@ HWLOOP_SUPPORTED    1
+ 
+ deriv syn_sram_rv64imc_nn_x3 rv64imc_nn_x3 syn_sram_rv32e
+ deriv syn_sram_rv64imc_nn_x4 rv64imc_nn_x4 syn_sram_rv32e
++
++# Memory-latency sensitivity study: every AHB beat waits RAM_LATENCY cycles (a 64-byte line = 8 beats)
++deriv rv64imc_nn_lat8 rv64imc_nn
++RAM_LATENCY         32'd8
++
++deriv rv64imc_nn_x2_lat4 rv64imc_nn_x2
++RAM_LATENCY         32'd4
++
++deriv rv64imc_nn_x2_lat8 rv64imc_nn_x2
++RAM_LATENCY         32'd8
++
++deriv rv64imc_nn_x4_lat4 rv64imc_nn_x4
++RAM_LATENCY         32'd4
++
++deriv rv64imc_nn_x4_lat8 rv64imc_nn_x4
++RAM_LATENCY         32'd8
+-- 
+2.43.0
+
