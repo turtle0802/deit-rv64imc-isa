@@ -18,9 +18,9 @@
 
 \title{Packed INT8 MAC, Requantization, Post-Increment Loads and Hardware Loops for Quantized DeiT-Tiny on an RV64IMC Core}
 
-\author{\IEEEauthorblockN{\tbd{Author Name}}
-\IEEEauthorblockA{\tbd{Department, National Tsing Hua University}\\
-\tbd{email}}}
+\author{\IEEEauthorblockN{Ding Ting Wang}
+\IEEEauthorblockA{Department of Computer Science, National Tsing Hua University\\
+turtlewangdingting@gmail.com}}
 
 \maketitle
 
@@ -151,9 +151,9 @@ Both instructions execute in the multiply/divide unit (Fig.~\ref{fig:dp}). The M
 \subsection{Verification}
 All programs are built with \texttt{-march=rv64imc\_zicsr}, and the build script rejects any binary that contains a floating-point instruction. A C test (directed INT8/INT32 extremes and wrap-around, exact rounding ties, saturation, ignored upper bits, 4,000 random vectors per instruction, eight-deep dependent \insn{xqmac8} chains, accumulator forwarded from Memory and Writeback, \insn{xqmac8}$\rightarrow$\insn{addi}/\insn{sd}/\insn{xrequant}, load-use, register aliasing, \texttt{x0}) passes on the patched Spike and on the RTL; a deliberately broken reference fails on Spike. Three injected RTL bugs (missing \texttt{rd} hazard, round-half-down, missing Memory-stage accumulator forwarding) are each detected. All ten kernel verification programs, including the complete block, are bit-exact on RTL, and the B0 configuration's timing is unchanged.
 
-\section{Extension: Post-Increment Load and Hardware Loop}\label{sec:ext}
+\section{Extensions: Post-Increment Load and Hardware Loops}\label{sec:ext}
 \subsection{Motivation}
-On RTL, Block0 X2 still takes 143.6\,M cycles: 74\% are issued instructions, of which \insn{xqmac8} is only 12\%. The compiled inner loop \insn{ld, ld, xqmac8, addi, sext.w, addi, bne} spends five of seven instructions on addresses, sign extension and loop control, and the \insn{ld}$\rightarrow$\insn{xqmac8} adjacency adds a load-use stall per iteration (13.7\,M cycles).
+On RTL, Block0 X2 still takes 143.6\,M cycles: 74\% are issued instructions, of which \insn{xqmac8} is only 12\%. The compiled inner loop \insn{ld, ld, xqmac8, addi, sext.w, addi, bne} spends five of seven instructions on addresses, sign extension and loop control, and the \insn{ld}$\rightarrow$\insn{xqmac8} adjacency adds a load-use stall per iteration (13.7\,M cycles). The two leftovers match two items of the project's extension list, Post-Increment Load/Store and Hardware Loops, which we implement as \insn{ld.pi} and \insn{lp.setup}.
 
 \subsection{Separating Software from ISA}
 Before adding hardware we wrote \textbf{X2-opt}: the same X2 hardware with a hand-scheduled loop (two-way unrolled, two accumulators, loads hoisted away from their use, 64-bit accumulators instead of \insn{sext.w}, pointer-compare exit): 9 instructions per two \insn{xqmac8}. X3 replaces each \insn{ld}+\insn{addi} with \insn{ld.pi} (7 instructions), and X4 replaces the loop branch with \insn{lp.setup} (6 instructions). All other Block0 code is identical across X2-opt, X3 and X4, so each step isolates one instruction.
@@ -296,7 +296,7 @@ Block0 (complete) & 871.5 & -- & -- & 143.6 & 6.07$\times$ \\
 \end{table}
 
 \subsection{Extension Results}
-Table~\ref{tab:ext} and Fig.~\ref{fig:breakdown} show the extension study. The software step alone (X2$\rightarrow$X2-opt, 1.41$\times$) is the largest: it removes the load-use stall before each \insn{xqmac8} (13.7\,M$\rightarrow$0.8\,M cycles) and the \insn{sext.w}. On top of it, \insn{ld.pi} removes 12.9\,M instructions (17\%) for 1.17$\times$, and \insn{lp.setup} removes 5.6\,M instructions, 6.4\,M branches and 82\% of the remaining mispredictions for 1.08$\times$. X4 reaches 1.80 MAC/instruction and 10.80$\times$ over B0. Fig.~\ref{fig:mix} shows where the instructions go: \insn{addi} falls from 28.6\,M to 3.1\,M and branches from 15.0\,M to 2.2\,M, while the 25.5\,M operand loads remain.
+Table~\ref{tab:ext} and Fig.~\ref{fig:breakdown} show the extension study. The software step alone (X2$\rightarrow$X2-opt, 1.41$\times$) is the largest: it removes the load-use stall before each \insn{xqmac8} (13.7\,M$\rightarrow$0.8\,M cycles) and the \insn{sext.w}. On top of it, \insn{ld.pi} removes 12.9\,M instructions (17\%), among them 81\% of the address increments (\insn{addi} 15.8\,M$\rightarrow$3.1\,M), for 1.17$\times$; \insn{lp.setup} removes 5.6\,M instructions, 74\% of the branches (8.6\,M$\rightarrow$2.2\,M) and 82\% of the remaining mispredictions (466\,k$\rightarrow$85\,k) for 1.08$\times$. X4 reaches 1.80 MAC/instruction and 10.80$\times$ over B0. Fig.~\ref{fig:mix} shows where the instructions go: from X2 to X4, software and extensions together take \insn{addi} from 28.6\,M to 3.1\,M and branches from 15.0\,M to 2.2\,M, while the 25.5\,M operand loads remain.
 
 \begin{table}[t]
 \caption{Complete Block0 on RTL}\label{tab:ext}
@@ -318,7 +318,7 @@ X4 (+lp.setup) & 80.7 & 56.8 & 1.420 & 1.08$\times$ & 10.80$\times$ \\
 \begin{figure}[t]
 \centering
 \includegraphics[width=\columnwidth]{figures/block0_breakdown.pdf}
-\caption{Block0 cycles by cause (hardware counters). B0 is MDU-stall bound; after X2 the load-use stall, D\$ misses and the divider remain; the extension shrinks the instruction component.}
+\caption{Block0 cycles by cause (hardware counters). B0 is instruction-bound (85\% of cycles retire instructions, 12\% are MDU stalls); after X2 the load-use stall, D\$ misses and the divider remain; the extension shrinks the instruction component.}
 \label{fig:breakdown}
 \end{figure}
 
@@ -397,7 +397,7 @@ The Block0 program text shrinks from 2,748\,B (B0) to 2,164\,B (X2) because the 
 \section{Discussion}
 \textbf{The next bottleneck.} In X4, issued instructions are still 70\% of cycles, but 45\% of those are \insn{ld.pi}: two 64-bit loads feed every \insn{xqmac8} (0.27 loads/MAC). The next step is operand reuse---register blocking that keeps one activation word against several weight rows, or a fused load-and-MAC. Second, the FC weights (147\,KB) exceed the 16\,KB D-cache and are re-streamed for every token; with a realistic memory latency the D-cache stalls dominate (62\% of X4 cycles at a 75-cycle miss penalty), which motivates a stream buffer, prefetching or loop tiling. Third, softmax should use one reciprocal per row instead of a division per element.
 
-\textbf{Limitations.} The hardware loop forbids branches and traps in its body and keeps no state across traps; this matches GEMM kernels but not general code. \insn{xrequant} supports only symmetric quantization with a fixed Q31 shift. Results are for one block; the other eleven blocks have the same shapes. RTL timing is measured with an ideal-latency memory unless stated. Synthesis is without floorplan or place-and-route, so the clock frequency is bracketed by a topographical lower bound and a zero-wire upper bound rather than measured.
+\textbf{Limitations.} The hardware loop forbids branches and traps in its body and keeps no state across traps; this matches GEMM kernels but not general code. \insn{xrequant} supports only symmetric quantization with a fixed Q31 shift. Results are for one block; the other eleven blocks have the same shapes. RTL timing uses the CV-Wally testbench memory (a 10-cycle cache-miss penalty) unless stated. Synthesis is without floorplan or place-and-route, so the clock frequency is bracketed by a topographical lower bound and a zero-wire upper bound rather than measured, and the synthesized netlist, with SRAM macros in place of the RTL memories used in simulation, was not simulated at gate level.
 
 \textbf{Reproducibility.} The repository contains the model export scripts, bare-metal sources, Spike patches, CV-Wally patches (\texttt{patches/cvw}), the verification programs, and scripts that rebuild every number in this paper (\texttt{wally/bench\_all.sh}, \texttt{scripts/profile\_ext.py}, \texttt{wally/summarize.py}, \texttt{scripts/make\_figures.py}). A Verilator simulation of the complete B0 block takes about 25 minutes; all X configurations take under 4 minutes each.
 
