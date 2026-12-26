@@ -1,0 +1,6 @@
+config,description,images,top1,top5,agree_fp32,seconds
+fp32,FP32 reference,3925,75.87,94.7,100.0,152.3
+w8,INT8 weights only,3925,75.97,94.65,99.13,160.0
+w8a8_static,"W8A8, static per-tensor scales (deployable)",3925,73.96,93.58,88.76,313.6
+w8a8_dynamic,"W8A8, per-image scales (as the Block0 export)",3925,75.69,93.99,89.55,455.2
+block0_static,W8A8 static in block 0 only (the RTL-verified scope),3925,75.87,94.29,94.04,214.6

@@ -153,6 +153,10 @@ Wally's RAM model delays each 8-byte bus beat by `RAM_LATENCY` cycles (configs `
 
 ### 6.4 Hardware cost
 
-Synthesis of `syn_sram_rv64imc_nn_x3` / `_x4` (SAED32, same flow as B0–X2): see `results/synthesis/`.
-Expected cost drivers: the second register-file write port and the 4:1 forwarding muxes (`ld.pi`), and a
-64-bit comparator plus three 64-bit registers and a decrementer in Fetch (`lp.setup`).
+Measured (SAED32, DC topographical, 300 MHz target, hierarchy preserved; details in
+`results/synthesis/summary.md`): `ld.pi` + `lp.setup` cost the hardware loop (3.7 kµm²), the second
+register-file write port and the 4:1 forwarding muxes (part of the +1.9 kµm² register file and +2.6 kµm² IEU
+increase shared with Xqmac8). All four instructions together add 16.1 kµm², 5.0% of core logic, 0.48% of
+total area. The hardware loop's PC redirect (21.1 ns in the WLM timing model) is well below the existing
+critical control path (45.1 ns); the ld.pi Writeback forwarding compare adds 0.8 ns (+6.5%) to the E-stage
+operand path.

@@ -112,17 +112,21 @@ Synthesis (EE Workstation / NTHUCAD, after the course setup in `Run CVW Simulati
 cd ~/cvw            # a clone of your fork with these patches applied
 make deriv
 cd synthDC
-make synth DESIGN=wallypipelinedcore CONFIG=syn_sram_rv64imc_nn    TECH=saed32psyn FREQ=1000 USESRAM=1 MAXOPT=1 SAIFPOWER=0
-make synth DESIGN=wallypipelinedcore CONFIG=syn_sram_rv64imc_nn_x1 TECH=saed32psyn FREQ=1000 USESRAM=1 MAXOPT=1 SAIFPOWER=0
-make synth DESIGN=wallypipelinedcore CONFIG=syn_sram_rv64imc_nn_x2 TECH=saed32psyn FREQ=1000 USESRAM=1 MAXOPT=1 SAIFPOWER=0
+foreach c (syn_sram_rv64imc_nn syn_sram_rv64imc_nn_x4)
+  nohup make synth DESIGN=wallypipelinedcore CONFIG=$c TECH=saed32psyn FREQ=300 USESRAM=1 MAXOPT=0 SAIFPOWER=0 >& psyn_$c.log &
+end
 ```
 
-Note: on NTHUCAD, Design Compiler 2026.03-SP2 crashed (internal error) during timing optimization with
-`TECH=saed32psyn FREQ=1000`, where the core misses timing by ~1.1 ns. Use `TECH=saed32 FREQ=400` for every
-configuration (B0, X1–X4) and derive Fmax from the reported slack.
+Notes from NTHUCAD (DC Y-2026.03-SP2):
+- `TECH=saed32psyn FREQ=1000` crashed with an internal error during timing optimization; 300 MHz completes.
+- `TECH=saed32` (non-topographical) uses `set_wire_load_mode top`, which selects the 4000000 WLM for the whole
+  design; its area was inconsistent between configurations. Use topographical `saed32psyn`.
+- `MAXOPT=0` keeps the hierarchy so `reports/area.rep` attributes area to `mdu`, `xqmac8`, `hwloop`, ...
+- Absolute slack is dominated by wire-load and fanout-1000 estimates on the stall/flush nets; compare paths with
+  `wally/synth/path_timing.tcl` and `wally/synth/estage_timing.tcl` instead of quoting an Fmax.
+- tcsh: dc_shell in the background needs `< /dev/null`, otherwise it stops with "Suspended (tty input)".
 
-Record from each `synthDC/runs/*/reports`: total cell area, macro (SRAM) area, logic area
-(total − macro), worst negative slack / critical path, and the hierarchy area of `mdu` and `ieu`.
+Results: `results/synthesis/summary.md`.
 
 ## 6. Known limitations
 

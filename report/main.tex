@@ -25,7 +25,7 @@
 \maketitle
 
 \begin{abstract}
-We characterize W8A8 inference of a complete DeiT-Tiny Transformer block (102\,M MACs) on a bare-metal RV64IMC processor and add small ISA extensions guided by the measurements. On the Spike ISA simulator the scalar baseline needs 7.26 instructions per MAC. A packed 8$\times$INT8 dot-product instruction (\insn{xqmac8}) and a fused requantization instruction (\insn{xrequant}) reduce the block's dynamic instruction count by 7.0$\times$. We implement both in the CV-Wally RTL inside the existing multiply/divide unit, with a third register-file read port and accumulator forwarding, and verify them against the ISA model with directed, randomized, hazard and mutation tests and bit-exact end-to-end checks. Measured with hardware performance counters, the complete block runs 6.07$\times$ faster in cycles (FC layers 7.4--7.8$\times$). Profiling the new design shows that address arithmetic and loop control now dominate, so we add a post-increment load (\insn{ld.pi}) and a fetch-stage zero-overhead hardware loop (\insn{lp.setup}). Measured against a hand-optimized software baseline on the same hardware, they contribute a further 1.17$\times$ and 1.08$\times$, for 10.80$\times$ over the scalar baseline. The remaining bottlenecks are operand loads, data-cache misses (whose share grows quickly with memory latency) and the integer divider used by softmax. The extensions cost \tbd{X}\% of core logic area at \tbd{Y} MHz in SAED32.
+We characterize W8A8 inference of a complete DeiT-Tiny Transformer block (102\,M MACs) on a bare-metal RV64IMC processor and add small ISA extensions guided by the measurements. On the Spike ISA simulator the scalar baseline needs 7.26 instructions per MAC. A packed 8$\times$INT8 dot-product instruction (\insn{xqmac8}) and a fused requantization instruction (\insn{xrequant}) reduce the block's dynamic instruction count by 7.0$\times$. We implement both in the CV-Wally RTL inside the existing multiply/divide unit, with a third register-file read port and accumulator forwarding, and verify them against the ISA model with directed, randomized, hazard and mutation tests and bit-exact end-to-end checks. Measured with hardware performance counters, the complete block runs 6.07$\times$ faster in cycles (FC layers 7.4--7.8$\times$). Profiling the new design shows that address arithmetic and loop control now dominate, so we add a post-increment load (\insn{ld.pi}) and a fetch-stage zero-overhead hardware loop (\insn{lp.setup}). Measured against a hand-optimized software baseline on the same hardware, they contribute a further 1.17$\times$ and 1.08$\times$, for 10.80$\times$ over the scalar baseline. The remaining bottlenecks are operand loads, data-cache misses (whose share grows quickly with memory latency) and the integer divider used by softmax. Emulating the W8A8 scheme in all 12 blocks costs 1.9 points of top-1 accuracy with static scales and 0.2 points with per-image scales. In SAED32 synthesis the four instructions add 5.0\% to the core logic area (0.5\% including cache SRAMs) and lower the gate-level $F_{max}$ by 3.6\% (336 to 324\,MHz).
 \end{abstract}
 
 \section{Introduction}
@@ -44,6 +44,26 @@ Packed integer dot products, post-increment addressing and hardware loops are es
 \section{Workload and Baseline}\label{sec:baseline}
 \subsection{Quantized DeiT-Tiny Block}
 We use the pretrained \texttt{deit\_tiny\_patch16\_224} model (timm) and execute its first Transformer block for one image: 197 tokens, embedding 192, 3 heads of dimension 64, MLP width 768. Weights are symmetric per-output-channel INT8 and activations symmetric per-tensor INT8 (zero point 0), following integer-only inference~\cite{jacob}. Accumulators are INT32; each output is requantized with a Q31 multiplier, round-half-away-from-zero and saturation to $[-127,127]$. LayerNorm, softmax (256-entry exponential table) and GELU (256-entry table) are integer-only. Parameters and the graph are exported offline into static C arrays. The block performs 102,049,152 MACs; its INT8 output matches a Python integer reference bit-exactly on Spike and on the RTL (SQNR vs.\ FP32 19.6\,dB).
+
+\subsection{Quantization Accuracy}\label{sec:acc}
+To measure the accuracy cost of the scheme we emulate it in PyTorch for all 12 blocks (\texttt{scripts/eval\_accuracy.py}): per-channel INT8 weights; per-tensor INT8 at every one of the 13 tensors per block that the C code stores as INT8 (LayerNorm outputs, $q,k,v$, residual sums, GELU input and output, \ldots); softmax through the same 256-entry exponential table with INT8 probabilities; and GELU on INT8 inputs, which is exactly what a 256-entry table computes. LayerNorm runs in floating point on the INT8 input, which differs from the C code's integer LayerNorm only by rounding; patch embedding and the classifier stay FP32. We classify the 3,925 Imagenette validation images (10 ImageNet classes) 1000-way and calibrate static scales on 64 training images. Table~\ref{tab:acc} shows that INT8 weights are lossless and that the per-tensor INT8 activations account for the loss: 1.9 points of top-1 with static scales, and 0.2 points (within the 0.7-point standard error) when each image uses its own scales, as our Block0 export does. Static quantization of block~0 alone, the part executed on the RTL, leaves top-1 unchanged. Per-channel or percentile activation scales would be the next step to close the static gap.
+
+\begin{table}[t]
+\caption{DeiT-Tiny accuracy, Imagenette val, 1000-way (\%)}\label{tab:acc}
+\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrr}
+\toprule
+Configuration & Top-1 & Top-5 & $\Delta$top-1 & Agree \\
+\midrule
+FP32 & 75.87 & 94.70 & -- & 100.0 \\
+INT8 weights only & 75.97 & 94.65 & +0.10 & 99.1 \\
+W8A8, static scales & 73.96 & 93.58 & $-$1.91 & 88.8 \\
+W8A8, per-image scales & 75.69 & 93.99 & $-$0.18 & 89.6 \\
+W8A8 static, block 0 only & 75.87 & 94.29 & 0.00 & 94.0 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \subsection{Baseline Characterization}
 B0 is the scalar RV64IMC code compiled with GCC 13.2 at \texttt{-O2}; B1 is a software-optimized scalar version of the FC kernels. Table~\ref{tab:b0mix} shows the Spike profile of the complete block. The inner loop \insn{lb, lb, addi, addi, mulw, addw, bne} executes seven instructions per MAC; loads, multiplies and loop overhead are all one-per-MAC.
@@ -129,7 +149,7 @@ Both instructions execute in the multiply/divide unit (Fig.~\ref{fig:dp}). The M
 \emph{Accumulator in \texttt{rd} vs.\ a dedicated register.} An internal accumulator register would avoid the third read port but adds architectural state that must be saved and changes the Spike semantics; the read port costs one 32:1$\times$64-bit multiplexer and keeps the instruction an ordinary R-type. \emph{Two-stage vs.\ single-stage MAC.} Placing the adder tree in Memory keeps the eight multipliers off the Execute-stage path, which already contains the 63$\times$63 multiplier, at the cost of a one-cycle stall for an immediately dependent \insn{xqmac8}. The compiled kernels never issue dependent \insn{xqmac8}s back to back, and the counters confirm it (MDU-dependency stalls fall from 103.1\,M in B0 to 1.1\,M in X2). An accumulator bypass inside Memory would allow one dependent \insn{xqmac8} per cycle if code with a single accumulator required it. \emph{Reusing the multiplier for \insn{xrequant}.} A separate 32$\times$32 multiplier would avoid the operand mux, but \insn{xrequant} executes only once per output element (0.5\% of X2 instructions), so sharing is the cheaper choice.
 
 \subsection{Verification}
-A C test (directed INT8/INT32 extremes and wrap-around, exact rounding ties, saturation, ignored upper bits, 4,000 random vectors per instruction, eight-deep dependent \insn{xqmac8} chains, accumulator forwarded from Memory and Writeback, \insn{xqmac8}$\rightarrow$\insn{addi}/\insn{sd}/\insn{xrequant}, load-use, register aliasing, \texttt{x0}) passes on the patched Spike and on the RTL; a deliberately broken reference fails on Spike. Three injected RTL bugs (missing \texttt{rd} hazard, round-half-down, missing Memory-stage accumulator forwarding) are each detected. All ten kernel verification programs, including the complete block, are bit-exact on RTL, and the B0 configuration's timing is unchanged.
+All programs are built with \texttt{-march=rv64imc\_zicsr}, and the build script rejects any binary that contains a floating-point instruction. A C test (directed INT8/INT32 extremes and wrap-around, exact rounding ties, saturation, ignored upper bits, 4,000 random vectors per instruction, eight-deep dependent \insn{xqmac8} chains, accumulator forwarded from Memory and Writeback, \insn{xqmac8}$\rightarrow$\insn{addi}/\insn{sd}/\insn{xrequant}, load-use, register aliasing, \texttt{x0}) passes on the patched Spike and on the RTL; a deliberately broken reference fails on Spike. Three injected RTL bugs (missing \texttt{rd} hazard, round-half-down, missing Memory-stage accumulator forwarding) are each detected. All ten kernel verification programs, including the complete block, are bit-exact on RTL, and the B0 configuration's timing is unchanged.
 
 \section{Extension: Post-Increment Load and Hardware Loop}\label{sec:ext}
 \subsection{Motivation}
@@ -139,7 +159,7 @@ On RTL, Block0 X2 still takes 143.6\,M cycles: 74\% are issued instructions, of 
 Before adding hardware we wrote \textbf{X2-opt}: the same X2 hardware with a hand-scheduled loop (two-way unrolled, two accumulators, loads hoisted away from their use, 64-bit accumulators instead of \insn{sext.w}, pointer-compare exit): 9 instructions per two \insn{xqmac8}. X3 replaces each \insn{ld}+\insn{addi} with \insn{ld.pi} (7 instructions), and X4 replaces the loop branch with \insn{lp.setup} (6 instructions). All other Block0 code is identical across X2-opt, X3 and X4, so each step isolates one instruction.
 
 \subsection{ld.pi Implementation}
-\insn{ld.pi} decodes like \insn{ld}; the ALU still computes $rs1+imm$, which becomes the pointer update, while a 2:1 mux sends $rs1$ to the address port. \texttt{rs1} is piped to Writeback and written through a second register-file write port; the load data is written last, so $rd=rs1$ keeps the loaded value. In Memory the instruction's ALU result already is the updated pointer, so the existing forwarding path serves both destinations; a fourth forwarding source covers the pointer in Writeback. The update is ready at the end of Execute, so dependent instructions never stall.
+We add no post-increment store: the GEMM inner loops contain no stores, and outputs are written once per element. \insn{ld.pi} decodes like \insn{ld}; the ALU still computes $rs1+imm$, which becomes the pointer update, while a 2:1 mux sends $rs1$ to the address port. \texttt{rs1} is piped to Writeback and written through a second register-file write port; the load data is written last, so $rd=rs1$ keeps the loaded value. In Memory the instruction's ALU result already is the updated pointer, so the existing forwarding path serves both destinations; a fourth forwarding source covers the pointer in Writeback. The update is ready at the end of Execute, so dependent instructions never stall.
 
 \subsection{lp.setup Implementation}
 \insn{lp.setup} decodes like \insn{auipc} without a write: the ALU forms $pc+\mathrm{off}$ and the forwarded \texttt{rs1} is the count. As in DSP-oriented RISC-V cores~\cite{pulp}, the loop registers live in the fetch unit. When $PCF=end$ and $count>1$, the next fetch address is $start$ (priority over the branch predictor) and the counter decrements as the fetch advances. Wally checks every fetch decision in Execute ($PCD$ must equal the predicted-correct next PC), so a \emph{loop-back} bit travels with the last body instruction and makes $start$ the correct successor; without it every iteration would be flushed as a misprediction. The architectural restrictions---single level, at least three body instructions, no branches or traps in the body---make the fetch-side decision exact: \insn{lp.setup} writes the registers before the last body instruction is fetched, and a loop-back decision is never squashed. Branch prediction is ignored while a loop is active.
@@ -168,7 +188,7 @@ B0 configuration timing unchanged by the patches & -- & yes \\
 
 \section{Evaluation}\label{sec:eval}
 \subsection{Setup}\label{sec:setup}
-ISA metrics come from Spike PC histograms. Cycles come from Verilator simulation of CV-Wally (commit \texttt{c78e9d2}) with hardware counters read around each benchmark. For kernel benchmarks, RTL instruction counts equal Spike's plus a constant 33--35 counter-reading instructions; for Block0 the RTL build renames \texttt{main}, which changes GCC's code generation by at most 0.2\%. Memory is Wally's AHB RAM with \texttt{RAM\_LATENCY}=0 unless noted (a D\$ miss then costs about 10 cycles), so D-cache stalls are lower bounds. Model data are linked at fixed 64\,KiB-aligned addresses, so every configuration sees the same D-cache set mapping; otherwise code-size differences shift the data and change conflict misses by up to 1.7\% of cycles. Synthesis uses Design Compiler with SAED32 RVT cells and SRAM macros for the caches, \tbd{300\,MHz} target, identical for all configurations.
+ISA metrics come from Spike PC histograms. Cycles come from Verilator simulation of CV-Wally (commit \texttt{c78e9d2}) with hardware counters read around each benchmark. For kernel benchmarks, RTL instruction counts equal Spike's plus a constant 33--35 counter-reading instructions; for Block0 the RTL build renames \texttt{main}, which changes GCC's code generation by at most 0.2\%. Memory is Wally's AHB RAM with \texttt{RAM\_LATENCY}=0 unless noted (a D\$ miss then costs about 10 cycles), so D-cache stalls are lower bounds. Model data are linked at fixed 64\,KiB-aligned addresses, so every configuration sees the same D-cache set mapping; otherwise code-size differences shift the data and change conflict misses by up to 1.7\% of cycles. Synthesis uses Design Compiler 2026.03 in topographical mode with SAED32 RVT cells, the course SRAM macros for caches and predictor tables, and a 300\,MHz target, identical for all configurations.
 
 \subsection{ISA-Level Metrics}
 Table~\ref{tab:isametrics} collects the required ISA-level metrics for the complete block, and Table~\ref{tab:loops} shows the inner loop that produces them. \insn{xqmac8} cuts loads per MAC from 2.02 to 0.27 because one 64-bit load now carries eight operands. The extension leaves the number of loads unchanged and removes the arithmetic around them, so custom instructions grow to 69\% of all executed instructions in X4.
@@ -302,6 +322,55 @@ X4 (+lp.setup) & 80.7 & 56.8 & 1.420 & 1.08$\times$ & 10.80$\times$ \\
 \label{fig:breakdown}
 \end{figure}
 
+\begin{table}[t]
+\caption{Area, B0 vs.\ X4 (SAED32 RVT, DC topographical, hierarchy preserved, 300\,MHz target; $\mu$m$^2$)}\label{tab:area}
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrr}
+\toprule
+Module & B0 & X4 & $\Delta$ \\
+\midrule
+MDU total & 49,874 & 57,441 & +7,567 \\
+\quad \insn{xqmac8} unit & -- & 5,935 & +5,935 \\
+\quad \insn{xrequant} unit & -- & 712 & +712 \\
+\quad operand/result muxes & 572 & 1,390 & +818 \\
+\quad 64-bit multiplier & 32,278 & 32,094 & $-$184 \\
+IEU total & 49,802 & 54,711 & +4,908 \\
+\quad register file & 31,056 & 32,943 & +1,888 \\
+\quad forwarding, operand C, misc. & & & +2,590 \\
+\quad controller & 1,718 & 2,148 & +430 \\
+Hardware loop (IFU) & -- & 3,678 & +3,678 \\
+\midrule
+Core logic (std.\ cells) & 324,548 & 340,662 & +16,115 (+5.0\%) \\
+SRAM macros & 3,046,655 & 3,046,655 & 0 \\
+Total cell area & 3,371,203 & 3,387,317 & +0.48\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\caption{Path delays and $F_{max}$ (ns unless noted)}\label{tab:timing}
+\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrr}
+\toprule
+Path & B0 & X4 \\
+\midrule
+Critical: branch $\rightarrow$ stall/flush $\rightarrow$ next PC $\rightarrow$ I\$ & 47.66 & 45.10 \\
+E: forwarded operand $\rightarrow$ 64-bit mul.\ partial products & 12.54 & 13.36 \\
+E: forwarded operand $\rightarrow$ \insn{xqmac8} products & -- & 7.79 \\
+M: 64-bit product $\rightarrow$ (\insn{xrequant}) $\rightarrow$ W & 4.64 & 6.12 \\
+M: \insn{xqmac8} adder tree $\rightarrow$ W & -- & 4.50 \\
+\insn{lp.setup} loop-back $\rightarrow$ next PC $\rightarrow$ I\$ & -- & 21.12 \\
+\midrule
+WNS at 300\,MHz, topographical & $-$42.71 & $-$46.43 \\
+$F_{max}$ lower bound (MHz) & 21.7 & 20.1 \\
+Slack at 300\,MHz, zero wire delay & 0.36 & 0.25 \\
+$F_{max}$ gate level (MHz) & 336 & 324 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
 \subsection{Per-Operator Time}
 Counters read at operator boundaries (Fig.~\ref{fig:ops}) show that every GEMM speeds up 13--18$\times$ from B0 to X4 (QKV 13.3$\times$, FC1 13.3$\times$, FC2 14.8$\times$, AV 17.5$\times$), but QK$^T$+softmax only 4.0$\times$: its 197$\times$197 per-head probabilities each need a 64-bit division, so it grows from 9\% to 23\% of the block and the divider is busy for 7.0\,M cycles.
 
@@ -316,25 +385,11 @@ Counters read at operator boundaries (Fig.~\ref{fig:ops}) show that every GEMM s
 \input{mem_latency_text.tex}
 
 \subsection{Hardware Cost}
-Table~\ref{tab:area} reports synthesis results. \tbd{Discussion to be completed from the DC reports: logic area increase of the MDU and register file for X1/X2, the second write port and 4:1 forwarding muxes for X3, the fetch-stage comparator and loop registers for X4, change of the critical path, and speedup per area.}
+Table~\ref{tab:area} compares B0 and X4 synthesized with the hierarchy preserved, so that the added logic can be attributed to modules. All four instructions together add 16.1\,k$\mu$m$^2$, 5.0\% of the core logic (standard cells) and 0.48\% of the total cell area, which the 600 cache and predictor SRAM macros dominate. The MAC datapath is small: \insn{xqmac8} costs 5.9\,k$\mu$m$^2$, a fifth of Wally's 64-bit multiplier, because eight 8$\times$8 products are much cheaper than one 64$\times$64 product, and \insn{xrequant} reuses that multiplier and adds only 0.7\,k$\mu$m$^2$ of rounding and saturation. The pipeline changes cost about as much as the arithmetic: the third read port and second write port add 1.9\,k$\mu$m$^2$ to the register file, the 4:1 forwarding muxes, the accumulator operand register and the post-increment address mux add 2.6\,k$\mu$m$^2$ to the rest of the IEU, and the hardware-loop registers and comparator add 3.7\,k$\mu$m$^2$. The 10.80$\times$ speedup therefore costs 5\% of core logic, 10.3$\times$ speedup per core-logic area. For scale, the hardware performance counters used for the measurements occupy 72\,k$\mu$m$^2$ in both designs.
 
-\begin{table}[t]
-\caption{Synthesis (SAED32, DC, \tbd{300\,MHz} target)}\label{tab:area}
-\centering\footnotesize
-\setlength{\tabcolsep}{3pt}
-\begin{tabular}{lrrrrr}
-\toprule
-Config & Logic area & $\Delta$ logic & Slack & $F_{max}$ & Speedup/area \\
- & ($\mu$m$^2$) & & (ns) & (MHz) & (rel.\ B0) \\
-\midrule
-B0 & \tbd{--} & -- & \tbd{--} & \tbd{--} & 1.00 \\
-X1 & \tbd{--} & \tbd{--} & \tbd{--} & \tbd{--} & \tbd{--} \\
-X2 & \tbd{--} & \tbd{--} & \tbd{--} & \tbd{--} & \tbd{--} \\
-X3 & \tbd{--} & \tbd{--} & \tbd{--} & \tbd{--} & \tbd{--} \\
-X4 & \tbd{--} & \tbd{--} & \tbd{--} & \tbd{--} & \tbd{--} \\
-\bottomrule
-\end{tabular}
-\end{table}
+
+
+Absolute timing depends strongly on the wire model because the design is synthesized without a floorplan. In topographical mode DC places the 600 SRAM macros (3.0\,mm$^2$) and the core logic virtually, and a few nets that cross the macro area are estimated as unbuffered millimetre-long wires: on the critical path, two such wires alone contribute 10.5\,ns and 10.7\,ns of net delay, while the cells on it have normal input transitions and loads. The topographical WNS at 300\,MHz is $-42.7$\,ns (B0) and $-46.4$\,ns (X4), giving a lower bound of $F_{max}=1/(T-\mathrm{WNS})$ = 21.7 and 20.1\,MHz that reflects macro placement, not the pipeline. Re-timing the same netlists with zero interconnect delay isolates the logic: both designs meet 300\,MHz, with 0.36\,ns and 0.25\,ns of slack, i.e.\ a gate-level $F_{max}$ of 336\,MHz (B0) and 324\,MHz (X4), a 3.6\% reduction. B0's gate-level critical path ends in a performance counter; X4's runs from the Execute source-register field through the 4:1 forwarding compare into the divider's operand register, the same \insn{ld.pi} forwarding effect seen on the multiplier path in Table~\ref{tab:timing}. Table~\ref{tab:timing} compares individual paths under one consistent model (wire-load re-timing of the netlists, SRAM-macro and hazard-unit paths excluded where noted). The topographical critical path is the same control loop in both designs and contains none of the new logic. \insn{xqmac8} is shorter than the multiplier it sits beside in both stages, and the hardware loop's PC redirect is well below the existing control path. Two changes lengthen datapath stages. \insn{xrequant} follows the 64-bit product in Memory and adds 1.5\,ns (32\%) to the MDU result path, and the \insn{ld.pi} write-back port moves the start of the Execute operand path to the Writeback forwarding compare, adding 0.8\,ns (6.5\%). In a placed design the multiplier stages are likely critical; \insn{xrequant} could then round in Writeback at one extra cycle of latency per output element, under 0.1\% of FC cycles.
 
 \subsection{Code Size}
 The Block0 program text shrinks from 2,748\,B (B0) to 2,164\,B (X2) because the packed kernel is shorter than the scalar one; the hand-unrolled extension kernels add about 140\,B (X4: 2,304\,B).
@@ -342,7 +397,7 @@ The Block0 program text shrinks from 2,748\,B (B0) to 2,164\,B (X2) because the 
 \section{Discussion}
 \textbf{The next bottleneck.} In X4, issued instructions are still 70\% of cycles, but 45\% of those are \insn{ld.pi}: two 64-bit loads feed every \insn{xqmac8} (0.27 loads/MAC). The next step is operand reuse---register blocking that keeps one activation word against several weight rows, or a fused load-and-MAC. Second, the FC weights (147\,KB) exceed the 16\,KB D-cache and are re-streamed for every token; with a realistic memory latency the D-cache stalls dominate (62\% of X4 cycles at a 75-cycle miss penalty), which motivates a stream buffer, prefetching or loop tiling. Third, softmax should use one reciprocal per row instead of a division per element.
 
-\textbf{Limitations.} The hardware loop forbids branches and traps in its body and keeps no state across traps; this matches GEMM kernels but not general code. \insn{xrequant} supports only symmetric quantization with a fixed Q31 shift. Results are for one block; the other eleven blocks have the same shapes. RTL timing is measured with an ideal-latency memory unless stated.
+\textbf{Limitations.} The hardware loop forbids branches and traps in its body and keeps no state across traps; this matches GEMM kernels but not general code. \insn{xrequant} supports only symmetric quantization with a fixed Q31 shift. Results are for one block; the other eleven blocks have the same shapes. RTL timing is measured with an ideal-latency memory unless stated. Synthesis is without floorplan or place-and-route, so the clock frequency is bracketed by a topographical lower bound and a zero-wire upper bound rather than measured.
 
 \textbf{Reproducibility.} The repository contains the model export scripts, bare-metal sources, Spike patches, CV-Wally patches (\texttt{patches/cvw}), the verification programs, and scripts that rebuild every number in this paper (\texttt{wally/bench\_all.sh}, \texttt{scripts/profile\_ext.py}, \texttt{wally/summarize.py}, \texttt{scripts/make\_figures.py}). A Verilator simulation of the complete B0 block takes about 25 minutes; all X configurations take under 4 minutes each.
 

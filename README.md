@@ -69,9 +69,9 @@ Final stage:
 - [x] CPI and stall analysis, per-operator breakdown
 - [x] extension: post-increment load and hardware loop (Spike + RTL)
 - [x] memory-latency sensitivity study
-- [ ] synthesis area and Fmax (SAED32, Design Compiler) — in progress
+- [x] synthesis area and path timing (SAED32, Design Compiler): +5.0% core logic for all four instructions (`results/synthesis/summary.md`)
 - [ ] full 12-block DeiT-Tiny inference (not attempted)
-- [ ] ImageNet classification accuracy
+- [x] classification accuracy of the W8A8 scheme (Imagenette, 1000-way, all 12 blocks emulated): −1.91 pp top-1 static, −0.18 pp per-image scales (`results/accuracy/accuracy.md`)
 
 ---
 

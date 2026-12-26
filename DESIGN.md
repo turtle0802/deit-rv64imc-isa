@@ -1,5 +1,12 @@
 # ISA and Quantized Block0 Design
 
+> **Final-stage status (CV-Wally RTL).** Sections below describe the midterm (Spike) design and are kept
+> unchanged. The final stage implements `Xqmac8`/`Xrequant` in CV-Wally RTL and adds two extensions,
+> `ld.pi` (post-increment load) and `lp.setup` (hardware loop). See `docs/WALLY_RTL.md` (RTL design,
+> verification, reproduction, synthesis flow), `docs/EXTENSION.md` (extension design and results) and the
+> final report `report/main.pdf`.
+
+
 ## 1. Scope
 
 This document describes the current midterm-stage design for accelerating a W8A8 quantized DeiT-Tiny workload on RV64IMC.

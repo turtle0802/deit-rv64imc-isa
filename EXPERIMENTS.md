@@ -1,5 +1,11 @@
 # Experiments
 
+> **Final-stage results.** This document records the midterm (Spike, ISA-level) experiments. Cycle-accurate
+> CV-Wally results (cycles, CPI, stalls, per-operator time, memory-latency sensitivity) are in
+> `results/wally/summary.md`, extension profiles in `results/ext/`, synthesis area/Fmax in
+> `results/synthesis/summary.md`, and the scripts that regenerate them are listed in `wally/README.md`.
+
+
 ## 1. Overview
 
 This document summarizes the ISA-level experiments for accelerating a quantized DeiT-Tiny Transformer workload on bare-metal RV64IMC.
